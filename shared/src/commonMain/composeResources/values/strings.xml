@@ -1,0 +1,10 @@
+<resources>
+    <string name="login_greetings">Welcome back</string>
+    <string name="login_desc_message">Sign in to Zenny to keep track of every yen.</string>
+    <string name="email_label">Email</string>
+    <string name="password_label">Password</string>
+    <string name="email_placeholder">you@example.com</string>
+    <string name="password_placeholder">••••••••</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="login_action_btn">Sign in</string>
+</resources>

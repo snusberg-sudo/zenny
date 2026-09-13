@@ -1,0 +1,83 @@
+package com.faceentry.zenny.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.font.FontFamily
+
+val LocalZennyColors = staticCompositionLocalOf { zennyLightColors() }
+
+object ZennyTheme {
+    val colors: ZennyColors
+        @Composable @ReadOnlyComposable get() = LocalZennyColors.current
+    val shapes get() = ZennyShapes
+    val spacing get() = ZennySpacing
+    val elevation get() = ZennyElevation
+    val typography get() = ZennyTypography
+}
+
+@Composable
+fun ZennyTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: ZennyAccent = ZennyAccent.Teal,
+    fontFamily: FontFamily = ZennyTypography.getFontFamily(),
+    content: @Composable () -> Unit
+) {
+    val colors = if (darkTheme) zennyDarkColors(accent) else zennyLightColors(accent)
+
+    val material = if (darkTheme) {
+        darkColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            primaryContainer = colors.primaryContainer,
+            onPrimaryContainer = colors.onPrimaryContainer,
+            background = colors.background,
+            onBackground = colors.onSurface,
+            surface = colors.surface,
+            onSurface = colors.onSurface,
+            surfaceVariant = colors.surfaceVariant,
+            onSurfaceVariant = colors.onSurfaceVariant,
+            outline = colors.outline,
+            outlineVariant = colors.outline,
+            error = colors.error,
+            onError = colors.onError,
+            scrim = colors.scrim,
+            inverseSurface = colors.inverseSurface,
+            inverseOnSurface = colors.inverseOnSurface
+        )
+    } else {
+        lightColorScheme(
+            primary = colors.primary,
+            onPrimary = colors.onPrimary,
+            primaryContainer = colors.primaryContainer,
+            onPrimaryContainer = colors.onPrimaryContainer,
+            background = colors.background,
+            onBackground = colors.onSurface,
+            surface = colors.surface,
+            onSurface = colors.onSurface,
+            surfaceVariant = colors.surfaceVariant,
+            onSurfaceVariant = colors.onSurfaceVariant,
+            outline = colors.outline,
+            outlineVariant = colors.outline,
+            error = colors.error,
+            onError = colors.onError,
+            scrim = colors.scrim,
+            inverseSurface = colors.inverseSurface,
+            inverseOnSurface = colors.inverseOnSurface
+        )
+    }
+
+    CompositionLocalProvider(LocalZennyColors provides colors) {
+        MaterialTheme(
+            colorScheme = material,
+            typography = ZennyTypography.build(fontFamily),
+            shapes = ZennyShapes.material,
+            content = content
+        )
+    }
+}
