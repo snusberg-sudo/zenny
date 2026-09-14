@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -41,8 +42,12 @@ import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.email_label
 import zenny.shared.generated.resources.email_placeholder
 import zenny.shared.generated.resources.ic_currency_yen
+import zenny.shared.generated.resources.ic_lock
+import zenny.shared.generated.resources.ic_mail
 import zenny.shared.generated.resources.login_desc_message
 import zenny.shared.generated.resources.login_greetings
+import zenny.shared.generated.resources.password_label
+import zenny.shared.generated.resources.password_placeholder
 
 @Composable
 fun SignInScreen(
@@ -99,7 +104,7 @@ fun SignInScreen(
         Column (verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AuthField(
                 caption = stringResource(Res.string.email_label),
-                leadingIcon = Res.drawable.ic_currency_yen,
+                leadingIcon = Res.drawable.ic_mail,
                 hasError = state.error?.field == SignInField.email,
                 endPadding = 16.dp
             ) {
@@ -119,6 +124,35 @@ fun SignInScreen(
                             if (email.text.isEmpty()) {
                                 Text(
                                     text = stringResource(Res.string.email_placeholder),
+                                    style = TextStyle(color = colors.onSurfaceMuted).merge(ZennyTheme.typography.build().titleMedium)
+                                )
+                            }
+                            innerField()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            AuthField(
+                caption = stringResource(Res.string.password_label),
+                leadingIcon = Res.drawable.ic_lock,
+                hasError = state.error?.field == SignInField.password,
+                endPadding = 16.dp
+            ) {
+                BasicSecureTextField(
+                    state = password,
+                    inputTransformation = InputTransformation.maxLength(254),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    textStyle = TextStyle(color = colors.onSurface).merge(ZennyTheme.typography.build().titleMedium),
+                    cursorBrush = SolidColor(colors.primary),
+                    decorator = { innerField ->
+                        Box {
+                            if (password.text.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.password_placeholder),
                                     style = TextStyle(color = colors.onSurfaceMuted).merge(ZennyTheme.typography.build().titleMedium)
                                 )
                             }
