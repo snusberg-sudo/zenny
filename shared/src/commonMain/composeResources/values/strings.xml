@@ -7,4 +7,9 @@
     <string name="password_placeholder">••••••••</string>
     <string name="forgot_password">Forgot password?</string>
     <string name="login_action_btn">Sign in</string>
+    <string name="login_action_btn_busy">Signing in…</string>
+    <string name="login_err_email">Enter a valid email address</string>
+    <string name="login_err_password">Password must be at least 8 characters</string>
+    <string name="auth_new_to_zenny">New to Zenny?</string>
+    <string name="auth_create_account">Create an account</string>
 </resources>

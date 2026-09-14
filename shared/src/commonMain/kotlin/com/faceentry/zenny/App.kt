@@ -5,22 +5,27 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.faceentry.zenny.navigation.Home
-import com.faceentry.zenny.navigation.Welcome
+import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
+import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 
 @Composable
 @Preview
 fun App() {
     ZennyTheme {
-        val backStack = rememberNavBackStack(ZennyNavConfig, Welcome)
-        val tabs = rememberNavBackStack(ZennyNavConfig, Home)
+        val backStack = rememberNavBackStack(ZennyNavConfig, SignIn)
 
         NavDisplay(
             backStack = backStack,
             entryProvider = entryProvider {
-
+                entry<SignIn> {
+                    SignInRoute(
+                        onSignedIn = { backStack.apply { clear() } },
+                        onForgotPassword = { },
+                        onCreateAccount = { }
+                    )
+                }
             }
         )
     }
