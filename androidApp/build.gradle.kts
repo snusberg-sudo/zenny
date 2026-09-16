@@ -29,6 +29,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
     }
     packaging {
         resources {
@@ -43,6 +44,10 @@ android {
                 "proguard-rules.pro"
             )
         }
+
+        debug {
+            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -50,5 +55,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
