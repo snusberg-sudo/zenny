@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.ui.components.AuthField
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
@@ -291,23 +293,5 @@ fun SignInScreen(
                 )
             }
         }
-    }
-}
-
-@Preview
-@Composable
-fun SignInPreview() {
-    val viewModel = SignInViewModel()
-
-    ZennyTheme {
-        SignInScreen(
-            email = viewModel.email,
-            password = viewModel.password,
-            state = SignInUiState(),
-            onTogglePasswordVisibility = {},
-            onSubmit = {},
-            onCreateAccount = {},
-            onForgotPassword = {}
-        )
     }
 }

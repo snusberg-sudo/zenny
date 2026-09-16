@@ -4,9 +4,14 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.faceentry.zenny.data.remote.ApiResult
+import com.faceentry.zenny.data.remote.ZennyApi
+import com.faceentry.zenny.data.remote.ZennyError
+import com.faceentry.zenny.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import zenny.shared.generated.resources.Res
@@ -29,7 +34,9 @@ data class SignInUiState(
     val signedIn: Boolean = false
 )
 
-class SignInViewModel : ViewModel() {
+class SignInViewModel(
+    private val authRepository: AuthRepository
+) : ViewModel() {
     val email = TextFieldState()
     val password = TextFieldState()
 
@@ -56,13 +63,20 @@ class SignInViewModel : ViewModel() {
         }
 
         if (error != null) {
-            _state.value = _state.value.copy(error = error)
+            _state.update {
+                it.copy(error = error)
+            }
             return
         }
 
-        _state.value = _state.value.copy(submitting = true, error = null)
+        _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            _state.value = _state.value.copy(submitting = false, signedIn = true)
+            when (val result = authRepository.signIn(emailText, passwordText)) {
+                is ApiResult.Success ->
+                    _state.update { it.copy(submitting = false, signedIn = true) }
+                is ApiResult.Failure ->
+                    _state.update { it.copy(submitting = false, error = result.error.toSignInError()) }
+            }
         }
     }
 
@@ -77,3 +91,11 @@ class SignInViewModel : ViewModel() {
         val EMAIL_PATTERN = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
     }
 }
+
+private fun ZennyError.toSignInError() = SignInError(
+    field = SignInField.password,
+    message = when (this) {
+        ZennyError.Unauthorized -> Res.string.login_err_email
+        else -> Res.string.login_err_email
+    }
+)

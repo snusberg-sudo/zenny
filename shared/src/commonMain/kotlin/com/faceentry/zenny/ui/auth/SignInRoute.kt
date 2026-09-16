@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faceentry.zenny.LocalAppContainer
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlin.time.Duration.Companion.milliseconds
@@ -15,8 +16,9 @@ fun SignInRoute(
     onSignedIn: () -> Unit,
     onForgotPassword: () -> Unit,
     onCreateAccount: () -> Unit,
-    viewModel: SignInViewModel = viewModel { SignInViewModel() }
 ) {
+    val container = LocalAppContainer.current
+    val viewModel: SignInViewModel = viewModel { SignInViewModel(container.authRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {
