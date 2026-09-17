@@ -67,7 +67,7 @@ object ZennyHttpClient {
 
         if (enableLogging) {
             install(Logging) {
-                level = LogLevel.HEADERS
+                level = LogLevel.ALL
             }
         }
     }

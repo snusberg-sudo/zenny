@@ -40,7 +40,7 @@ suspend inline fun <T> safeCall(block: () -> T): ApiResult<T> = try {
 
 class ZennyApi(private val client: HttpClient) {
     suspend fun signIn(email: String, password: String): ApiResult<SignInResponseDto> = safeCall {
-        client.post("auth/sign-in") {
+        client.post("api/auth/login") {
             setBody(SignInRequestDto(email, password))
         }.body()
     }

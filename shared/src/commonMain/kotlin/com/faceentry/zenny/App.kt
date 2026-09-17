@@ -8,9 +8,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.di.AppContainer
+import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
+import com.faceentry.zenny.ui.home.HomeRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {
@@ -28,10 +30,13 @@ fun App(container: AppContainer) {
                 entryProvider = entryProvider {
                     entry<SignIn> {
                         SignInRoute(
-                            onSignedIn = { backStack.apply { clear() } },
+                            onSignedIn = { backStack.apply { clear(); add(Home) } },
                             onForgotPassword = { },
                             onCreateAccount = { }
                         )
+                    }
+                    entry<Home> {
+                        HomeRoute()
                     }
                 }
             )

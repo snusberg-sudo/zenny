@@ -15,10 +15,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.err_generic
+import zenny.shared.generated.resources.err_offline
+import zenny.shared.generated.resources.err_server
+import zenny.shared.generated.resources.err_timeout
+import zenny.shared.generated.resources.login_err_credentials
 import zenny.shared.generated.resources.login_err_email
+import zenny.shared.generated.resources.login_err_locked
 import zenny.shared.generated.resources.login_err_password
 
-enum class SignInField { email, password }
+enum class SignInField { Email, Password }
 
 @Immutable
 data class SignInError(
@@ -54,10 +60,10 @@ class SignInViewModel(
 
         val error = when {
             !EMAIL_PATTERN.matches(emailText) ->
-                SignInError(SignInField.email, Res.string.login_err_email)
+                SignInError(SignInField.Email, Res.string.login_err_email)
 
             passwordText.length < MIN_PASSWORD_LENGTH ->
-                SignInError(SignInField.password, Res.string.login_err_password)
+                SignInError(SignInField.Password, Res.string.login_err_password)
 
             else -> null
         }
@@ -74,8 +80,9 @@ class SignInViewModel(
             when (val result = authRepository.signIn(emailText, passwordText)) {
                 is ApiResult.Success ->
                     _state.update { it.copy(submitting = false, signedIn = true) }
-                is ApiResult.Failure ->
+                is ApiResult.Failure -> {
                     _state.update { it.copy(submitting = false, error = result.error.toSignInError()) }
+                }
             }
         }
     }
@@ -93,9 +100,12 @@ class SignInViewModel(
 }
 
 private fun ZennyError.toSignInError() = SignInError(
-    field = SignInField.password,
+    field = SignInField.Password,
     message = when (this) {
-        ZennyError.Unauthorized -> Res.string.login_err_email
-        else -> Res.string.login_err_email
+        ZennyError.Unauthorized -> Res.string.login_err_credentials
+        ZennyError.Offline -> Res.string.err_offline
+        ZennyError.Timeout -> Res.string.err_timeout
+        is ZennyError.Http -> if (status == 429) Res.string.login_err_locked else Res.string.err_server
+        is ZennyError.Unexpected -> Res.string.err_generic
     }
 )

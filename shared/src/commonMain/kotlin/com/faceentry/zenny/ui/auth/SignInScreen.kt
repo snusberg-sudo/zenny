@@ -125,7 +125,7 @@ fun SignInScreen(
             AuthField(
                 caption = stringResource(Res.string.email_label),
                 leadingIcon = Res.drawable.ic_mail,
-                hasError = state.error?.field == SignInField.email,
+                hasError = state.error?.field == SignInField.Email,
                 endPadding = 16.dp
             ) {
                 BasicTextField(
@@ -158,7 +158,7 @@ fun SignInScreen(
             AuthField(
                 caption = stringResource(Res.string.password_label),
                 leadingIcon = Res.drawable.ic_lock,
-                hasError = state.error?.field == SignInField.password,
+                hasError = state.error?.field == SignInField.Password,
                 endPadding = 8.dp,
                 trailing = {
                     Box(

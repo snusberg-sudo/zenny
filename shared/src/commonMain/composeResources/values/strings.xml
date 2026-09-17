@@ -10,6 +10,14 @@
     <string name="login_action_btn_busy">Signing in…</string>
     <string name="login_err_email">Enter a valid email address</string>
     <string name="login_err_password">Password must be at least 8 characters</string>
+    <string name="login_err_credentials">That email and password don\'t match</string>
+    <string name="login_err_locked">Too many attempts. Try again in a few minutes</string>
     <string name="auth_new_to_zenny">New to Zenny?</string>
     <string name="auth_create_account">Create an account</string>
+    <string name="err_offline">No connection. Check your network and try again</string>
+    <string name="err_timeout">That took too long. Try again</string>
+    <string name="err_server">Zenny is having trouble right now. Try again shortly</string>
+    <string name="err_session_expired">Your session expired. Please sign in again</string>
+    <string name="err_generic">Something went wrong. Try again</string>
+    <string name="action_retry">Retry</string>
 </resources>

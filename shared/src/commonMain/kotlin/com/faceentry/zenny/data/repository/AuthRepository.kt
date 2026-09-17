@@ -9,7 +9,7 @@ class AuthRepository(private val api: ZennyApi, private val tokenStore: TokenSto
     suspend fun signIn(email: String, password: String): ApiResult<Unit> =
         api.signIn(email, password).also { result ->
             if (result is ApiResult.Success) {
-
+                tokenStore.save(result.value.token)
             }
         }.map {  }
 }

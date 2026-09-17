@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.remote.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // -- Auth ----------------------------------------------------------------------------------------
@@ -13,12 +14,15 @@ data class SignInRequestDto(
 @Serializable
 data class UserDto(
     val id: String,
-    val email: String
+    val name: String,
+    val email: String,
+    @SerialName("base_currency") val baseCurrency: String
 )
 
 @Serializable
 data class SignInResponseDto(
-    val user: UserDto
+    val user: UserDto,
+    val token: String
 )
 
 // - ???? ----------------------------------------------------------------------------------------
