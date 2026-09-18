@@ -9,9 +9,11 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.di.AppContainer
 import com.faceentry.zenny.navigation.Home
+import com.faceentry.zenny.navigation.MainShell
 import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
+import com.faceentry.zenny.ui.components.MainShellPortal
 import com.faceentry.zenny.ui.home.HomeRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 
@@ -30,13 +32,17 @@ fun App(container: AppContainer) {
                 entryProvider = entryProvider {
                     entry<SignIn> {
                         SignInRoute(
-                            onSignedIn = { backStack.apply { clear(); add(Home) } },
+                            onSignedIn = { backStack.apply { clear(); add(MainShell) } },
                             onForgotPassword = { },
                             onCreateAccount = { }
                         )
                     }
-                    entry<Home> {
-                        HomeRoute()
+                    entry<MainShell> {
+                        MainShellPortal(
+                            rootBackStack = backStack,
+                            onAddExpense = {},
+                            onSignedOut = {}
+                        )
                     }
                 }
             )

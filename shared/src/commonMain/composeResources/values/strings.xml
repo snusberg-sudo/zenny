@@ -20,4 +20,9 @@
     <string name="err_session_expired">Your session expired. Please sign in again</string>
     <string name="err_generic">Something went wrong. Try again</string>
     <string name="action_retry">Retry</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_expenses">Expenses</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_settings">Settings</string>
+    <string name="action_add_expense">Add expense</string>
 </resources>
