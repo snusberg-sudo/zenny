@@ -43,6 +43,7 @@ import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyNavConfig
+import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -91,7 +92,13 @@ fun MainShellPortal(
                 entry<Home> { PlaceholderScreen("Home") }
                 entry<Expenses> { PlaceholderScreen("Expenses") }
                 entry<Stats> { PlaceholderScreen("Stats") }
-                entry<Settings> { PlaceholderScreen("Settings") }
+                entry<Settings> { SettingsRoute(
+                    onManageCategories = {},
+                    onManagePaymentMethods = {},
+                    onRecurring = {},
+                    onExportCsv = {},
+                    onSignedOut = {}
+                ) }
             }
         )
     }

@@ -25,4 +25,28 @@ data class SignInResponseDto(
     val token: String
 )
 
-// - ???? ----------------------------------------------------------------------------------------
+// - Categories -----------------------------------------------------------------------------------
+
+@Serializable
+data class CategoryDto(
+    val id: String,
+    val name: String,
+    val color: String,
+    val icon: String? = null,
+    @SerialName("is_default") val isDefault: Boolean = false,
+    @SerialName("sort_order") val sortOrder: Int = 0
+)
+
+@Serializable
+data class CreateCategoryDto(
+    val name: String,
+    val color: String? = null,
+    val icon: String? = null
+)
+
+@Serializable
+data class UpdateCategoryDto(
+    val name: String? = null,
+    val color: String? = null,
+    val icon: String? = null
+)

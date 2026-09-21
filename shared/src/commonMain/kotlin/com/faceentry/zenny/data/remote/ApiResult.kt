@@ -1,5 +1,13 @@
 package com.faceentry.zenny.data.remote
 
+import org.jetbrains.compose.resources.StringResource
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.err_generic
+import zenny.shared.generated.resources.err_offline
+import zenny.shared.generated.resources.err_server
+import zenny.shared.generated.resources.err_session_expired
+import zenny.shared.generated.resources.err_timeout
+
 sealed interface ZennyError {
     data object Offline : ZennyError
 
@@ -10,6 +18,14 @@ sealed interface ZennyError {
     data class Http(val status: Int, val body: String?) : ZennyError
 
     data class Unexpected(val cause: Throwable) : ZennyError
+}
+
+fun ZennyError.toMessage(): StringResource = when (this) {
+    ZennyError.Offline -> Res.string.err_offline
+    ZennyError.Timeout -> Res.string.err_timeout
+    ZennyError.Unauthorized -> Res.string.err_session_expired
+    is ZennyError.Http -> if (status >= 500) Res.string.err_server else Res.string.err_generic
+    is ZennyError.Unexpected -> Res.string.err_generic
 }
 
 sealed interface ApiResult<out T> {

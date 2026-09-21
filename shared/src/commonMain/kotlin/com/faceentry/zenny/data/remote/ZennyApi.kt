@@ -1,5 +1,7 @@
 package com.faceentry.zenny.data.remote
 
+import com.faceentry.zenny.data.remote.dto.CategoryDto
+import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
 import com.faceentry.zenny.data.remote.dto.SignInResponseDto
 import io.ktor.client.HttpClient
@@ -7,6 +9,7 @@ import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -43,5 +46,13 @@ class ZennyApi(private val client: HttpClient) {
         client.post("api/auth/login") {
             setBody(SignInRequestDto(email, password))
         }.body()
+    }
+
+    suspend fun categories(): ApiResult<List<CategoryDto>> = safeCall {
+        client.get("api/categories/list").body()
+    }
+
+    suspend fun createCategory(body: CreateCategoryDto): ApiResult<CategoryDto> = safeCall {
+        client.post("api/categories/create") { setBody(body) }.body()
     }
 }
