@@ -1,25 +1,49 @@
 package com.faceentry.zenny.ui.category
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.ui.theme.ZennyTheme
+import com.faceentry.zenny.ui.theme.toArgbLong
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.action_cancel
+import zenny.shared.generated.resources.action_save
+import zenny.shared.generated.resources.category_edit_colour
+import zenny.shared.generated.resources.category_edit_icon
+import zenny.shared.generated.resources.category_edit_name
+import zenny.shared.generated.resources.category_edit_title
+import zenny.shared.generated.resources.ic_check
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +91,6 @@ fun CategoryEditSheet(
                 )
             }
 
-            // Name
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -97,7 +120,6 @@ fun CategoryEditSheet(
                 }
             }
 
-            // Colour
             SheetLabel(stringResource(Res.string.category_edit_colour))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -130,7 +152,6 @@ fun CategoryEditSheet(
                 }
             }
 
-            // Icon
             SheetLabel(stringResource(Res.string.category_edit_icon))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -164,7 +185,6 @@ fun CategoryEditSheet(
                 }
             }
 
-            // Actions
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)

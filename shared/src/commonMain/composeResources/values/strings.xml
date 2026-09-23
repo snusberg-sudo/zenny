@@ -54,7 +54,21 @@
 
     <string name="settings_footer">Zenny %1$s · all data stays on this device</string>
 
-    <!-- Summaries built in the ViewModel -->
     <string name="settings_categories_summary">%1$d categories · names, icons, colours</string>
     <string name="settings_recurring_summary">%1$d active · ¥%2$s per month</string>
+
+    <string name="categories_title">Categories</string>
+    <string name="categories_hint">Drag to reorder. Colours appear as dots and chips throughout the app.</string>
+    <string name="categories_usage_none">No expenses yet</string>
+    <string name="categories_usage_one">1 expense this month</string>
+    <string name="categories_usage_many">%1$d expenses this month</string>
+
+    <string name="category_edit_title">Edit category</string>
+    <string name="category_new_title">New category</string>
+    <string name="category_edit_name">NAME</string>
+    <string name="category_edit_colour">Colour</string>
+    <string name="category_edit_icon">Icon</string>
+
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
 </resources>
