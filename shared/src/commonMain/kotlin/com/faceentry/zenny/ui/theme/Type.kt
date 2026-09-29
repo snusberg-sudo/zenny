@@ -10,7 +10,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.manrope_variable
-import zenny.shared.generated.resources.noto_sans_jp_variable
 
 object ZennyTypography {
 
@@ -23,6 +22,8 @@ object ZennyTypography {
             FontWeight.ExtraBold
         )
 
+        // Manrope only. Japanese glyphs it lacks fall back to the platform's CJK system font,
+        // which saves shipping a 9 MB Noto Sans JP file.
         return FontFamily(
             zennyWeights.map { weight ->
                 Font(
@@ -30,18 +31,12 @@ object ZennyTypography {
                     weight = weight,
                     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
                 )
-            } + zennyWeights.map { weight ->
-                Font(
-                    resource = Res.font.noto_sans_jp_variable,
-                    weight = weight,
-                    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
-                )
             }
         )
     }
 
-    @Composable
-    fun build(family: FontFamily = getFontFamily()): Typography = Typography(
+    /** Plain function so callers can `remember` the result; [getFontFamily] is the composable part. */
+    fun build(family: FontFamily): Typography = Typography(
         // Hero money amount — Home / Stats
         displayLarge = TextStyle(fontFamily = family, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp),
         displayMedium = TextStyle(fontFamily = family, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),

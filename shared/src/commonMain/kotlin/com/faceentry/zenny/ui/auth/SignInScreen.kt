@@ -27,26 +27,27 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.ui.components.AuthField
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.login_hide_password
+import zenny.shared.generated.resources.login_show_password
 import zenny.shared.generated.resources.auth_create_account
 import zenny.shared.generated.resources.auth_new_to_zenny
 import zenny.shared.generated.resources.email_label
@@ -107,7 +108,7 @@ fun SignInScreen(
 
         Text(
             text = stringResource(Res.string.login_greetings),
-            style = ZennyTheme.typography.build().headlineLarge,
+            style = MaterialTheme.typography.headlineLarge,
             color = colors.onSurface
         )
 
@@ -115,7 +116,7 @@ fun SignInScreen(
 
         Text(
             text = stringResource(Res.string.login_desc_message),
-            style = ZennyTheme.typography.build().titleSmall,
+            style = MaterialTheme.typography.titleSmall,
             color = colors.onSurfaceVariant
         )
 
@@ -137,7 +138,7 @@ fun SignInScreen(
                         capitalization = KeyboardCapitalization.None,
                         imeAction = ImeAction.Next
                     ),
-                    textStyle = TextStyle(color = colors.onSurface).merge(ZennyTheme.typography.build().titleMedium),
+                    textStyle = TextStyle(color = colors.onSurface).merge(MaterialTheme.typography.titleMedium),
                     cursorBrush = SolidColor(colors.primary),
                     decorator = { innerField ->
                         Box {
@@ -145,7 +146,7 @@ fun SignInScreen(
                                 Text(
                                     text = stringResource(Res.string.email_placeholder),
                                     style = TextStyle(color = colors.onSurfaceMuted).merge(
-                                        ZennyTheme.typography.build().titleMedium
+                                        MaterialTheme.typography.titleMedium
                                     )
                                 )
                             }
@@ -165,7 +166,7 @@ fun SignInScreen(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .clickable(onClick = onTogglePasswordVisibility),
+                            .clickable(role = Role.Button, onClick = onTogglePasswordVisibility),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -173,7 +174,10 @@ fun SignInScreen(
                                if(state.passwordVisible) Res.drawable.ic_visibility_off
                                 else Res.drawable.ic_visibility
                             ),
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                if (state.passwordVisible) Res.string.login_hide_password
+                                else Res.string.login_show_password
+                            ),
                             tint = colors.onSurfaceMuted,
                             modifier = Modifier.size(21.dp)
                         )
@@ -188,7 +192,7 @@ fun SignInScreen(
                         imeAction = ImeAction.Done
                     ),
                     onKeyboardAction = { onSubmit() },
-                    textStyle = TextStyle(color = colors.onSurface).merge(ZennyTheme.typography.build().titleMedium),
+                    textStyle = TextStyle(color = colors.onSurface).merge(MaterialTheme.typography.titleMedium),
                     cursorBrush = SolidColor(colors.primary),
                     decorator = { innerField ->
                         Box {
@@ -196,7 +200,7 @@ fun SignInScreen(
                                 Text(
                                     text = stringResource(Res.string.password_placeholder),
                                     style = TextStyle(color = colors.onSurfaceMuted).merge(
-                                        ZennyTheme.typography.build().titleMedium
+                                        MaterialTheme.typography.titleMedium
                                     )
                                 )
                             }
@@ -221,7 +225,7 @@ fun SignInScreen(
                     )
                     Text(
                         text = stringResource(error.message),
-                        style = ZennyTheme.typography.build().bodySmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.error
                     )
                 }
@@ -233,11 +237,11 @@ fun SignInScreen(
             ) {
                 Text(
                     text = stringResource(Res.string.forgot_password),
-                    style = ZennyTheme.typography.build().labelMedium,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onForgotPassword)
+                        .clickable(role = Role.Button, onClick = onForgotPassword)
                         .padding(4.dp)
                 )
             }
@@ -250,7 +254,7 @@ fun SignInScreen(
                     .shadow(6.dp, CircleShape)
                     .background(colors.primary, CircleShape)
                     .clip(CircleShape)
-                    .clickable(enabled = !state.submitting, onClick = onSubmit),
+                    .clickable(enabled = !state.submitting, role = Role.Button, onClick = onSubmit),
                 horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -266,7 +270,7 @@ fun SignInScreen(
                         if (state.submitting) Res.string.login_action_btn_busy
                         else Res.string.login_action_btn
                     ),
-                    style = ZennyTheme.typography.build().labelLarge,
+                    style = MaterialTheme.typography.labelLarge,
                     color = colors.onPrimary
                 )
             }
@@ -280,16 +284,16 @@ fun SignInScreen(
             ) {
                 Text(
                     text = stringResource(Res.string.auth_new_to_zenny),
-                    style = ZennyTheme.typography.build().bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
                 Text(
                     text = stringResource(Res.string.auth_create_account),
-                    style = ZennyTheme.typography.build().labelMedium,
+                    style = MaterialTheme.typography.labelMedium,
                     color = colors.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onCreateAccount)
+                        .clickable(role = Role.Button, onClick = onCreateAccount)
                 )
             }
         }
