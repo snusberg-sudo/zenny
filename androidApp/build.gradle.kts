@@ -29,7 +29,6 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
     }
     packaging {
         resources {
@@ -38,7 +37,12 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Override with -Pzenny.releaseBaseUrl=https://... (or in ~/.gradle/gradle.properties).
+            val releaseBaseUrl = providers.gradleProperty("zenny.releaseBaseUrl")
+                .orElse("https://api.zenny.example/").get()
+            buildConfigField("String", "BASE_URL", "\"$releaseBaseUrl\"")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
