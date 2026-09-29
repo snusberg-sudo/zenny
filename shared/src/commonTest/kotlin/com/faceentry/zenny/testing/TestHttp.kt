@@ -1,0 +1,65 @@
+package com.faceentry.zenny.testing
+
+import com.faceentry.zenny.data.remote.InMemoryTokenStore
+import com.faceentry.zenny.data.remote.TokenStore
+import com.faceentry.zenny.data.remote.ZennyApi
+import com.faceentry.zenny.data.remote.ZennyHttpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.MockRequestHandler
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.content.TextContent
+
+/** Records every request that reached the (mock) network, in order. */
+class RecordedRequests {
+    val all = mutableListOf<HttpRequestData>()
+    val count get() = all.size
+    val last get() = all.last()
+}
+
+/** The production client (plugins, retry rules, 401 hook) wired to a mock engine. */
+fun testHttpClient(
+    tokenStore: TokenStore = InMemoryTokenStore(),
+    onUnauthorized: suspend () -> Unit = {},
+    recorded: RecordedRequests = RecordedRequests(),
+    handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
+): HttpClient = ZennyHttpClient.create(
+    baseUrl = "http://test.local/",
+    tokenStore = tokenStore,
+    onUnauthorized = onUnauthorized,
+    enableLogging = false,
+    engine = MockEngine { request ->
+        recorded.all += request
+        handler(request)
+    }
+)
+
+fun testApi(
+    tokenStore: TokenStore = InMemoryTokenStore(),
+    recorded: RecordedRequests = RecordedRequests(),
+    handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
+): ZennyApi = ZennyApi(testHttpClient(tokenStore = tokenStore, recorded = recorded, handler = handler))
+
+fun MockRequestHandleScope.json(
+    body: String,
+    status: HttpStatusCode = HttpStatusCode.OK
+): HttpResponseData = respond(
+    content = body,
+    status = status,
+    headers = headersOf(HttpHeaders.ContentType, "application/json")
+)
+
+/** A category as the Laravel backend returns it: integer id, no `is_default`. */
+fun categoryJson(id: Int, name: String, color: String = "#E4572E", icon: String = "restaurant", sortOrder: Int = id) =
+    """{"id":$id,"name":"$name","color":"$color","icon":"$icon","sort_order":$sortOrder}"""
+
+fun listJson(vararg categories: String) = """{"data":[${categories.joinToString(",")}]}"""
+
+/** The JSON body a request was sent with (ContentNegotiation produces TextContent). */
+fun HttpRequestData.bodyText(): String = (body as TextContent).text
