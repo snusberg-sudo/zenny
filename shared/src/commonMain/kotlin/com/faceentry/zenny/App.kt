@@ -18,11 +18,14 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
+import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.MainShell
 import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
+import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.components.MainShellPortal
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
@@ -69,6 +72,11 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
 
     NavDisplay(
         backStack = backStack,
+        // Behind the animating screens, so the window colour (system theme) never flashes through.
+        modifier = Modifier.background(ZennyTheme.colors.background),
+        // Sign-in <-> app is a change of context, not a step deeper: fade through.
+        transitionSpec = { ZennyMotion.fadeThrough() },
+        popTransitionSpec = { ZennyMotion.fadeThrough() },
         entryProvider = entryProvider {
             entry<SignIn> {
                 SignInRoute(
@@ -82,6 +90,13 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     rootBackStack = backStack,
                     onAddExpense = {}
                 )
+            }
+            entry<Categories>(
+                // Opens on top of Settings, so it slides in and back out along the same axis.
+                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
+                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
+            ) {
+                CategoryRoute(onBack = { backStack.removeLastOrNull() })
             }
         }
     )

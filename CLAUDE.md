@@ -100,8 +100,14 @@ Compose Resources, not Android `res/`. Files go in
 
 Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`.
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`, `Categories`.
 - **Tabs** (`MainShell.kt`): `Home`, `Expenses`, `Stats`, `Settings`.
+
+**Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
+everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
+(Categories) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
+from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
+`adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
 
 A key is registered in exactly one of them. The Scaffold lives in `MainShell` and nowhere
 else; feature screens return a `Column`/`LazyColumn`.

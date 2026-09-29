@@ -44,8 +44,8 @@ import com.faceentry.zenny.navigation.Expenses
 import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
+import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.navigation.ZennyNavConfig
-import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
@@ -73,8 +73,7 @@ fun MainShellPortal(
     onAddExpense: () -> Unit
 ) {
     val tabs = rememberNavBackStack(ZennyNavConfig, Home)
-    // Sub-screens like Categories sit on top of their tab; the tab stays highlighted.
-    val current = tabs.lastOrNull { it in TopLevelTabs } ?: Home
+    val current = tabs.lastOrNull() ?: Home
     val colors = ZennyTheme.colors
 
     Scaffold(
@@ -83,7 +82,7 @@ fun MainShellPortal(
         bottomBar = {
             ZennyNavBar(
                 current = current,
-                onSelect = { tab -> if (tab != tabs.lastOrNull()) tabs.apply { clear(); add(tab) } },
+                onSelect = { tab -> if (tab != current) tabs.apply { clear(); add(tab) } },
                 onAdd = onAddExpense
             )
         }
@@ -92,23 +91,24 @@ fun MainShellPortal(
             modifier = Modifier.fillMaxSize().padding(padding),
             backStack = tabs,
             onBack = { tabs.removeLastOrNull() },
+            // Tabs are peers, not a hierarchy: fade through instead of sliding.
+            transitionSpec = { ZennyMotion.fadeThrough() },
+            popTransitionSpec = { ZennyMotion.fadeThrough() },
             entryProvider = entryProvider {
                 entry<Home> { PlaceholderScreen("Home") }
                 entry<Expenses> { PlaceholderScreen("Expenses") }
                 entry<Stats> { PlaceholderScreen("Stats") }
                 entry<Settings> { SettingsRoute(
-                    onManageCategories = { tabs.add(Categories) },
+                    // Categories covers the bottom bar, so it lives on the root stack, not the tab stack.
+                    onManageCategories = { rootBackStack.add(Categories) },
                     onManagePaymentMethods = {},
                     onRecurring = {},
                     onExportCsv = {}
                 ) }
-                entry<Categories> { CategoryRoute(onBack = { tabs.removeLastOrNull() }) }
             }
         )
     }
 }
-
-private val TopLevelTabs = setOf(Home, Expenses, Stats, Settings)
 
 @Composable
 fun ZennyNavBar(
