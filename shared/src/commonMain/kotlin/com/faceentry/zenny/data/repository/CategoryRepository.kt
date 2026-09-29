@@ -1,13 +1,17 @@
 package com.faceentry.zenny.data.repository
 
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.mapper.argbToHex
+import com.faceentry.zenny.data.mapper.toDomain
+import com.faceentry.zenny.data.mapper.toUpdateDto
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyApi
-
+import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
 import com.faceentry.zenny.data.remote.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -22,8 +26,37 @@ class CategoryRepository(private val api: ZennyApi) {
         if (loaded && !force) return@withLock ApiResult.Success(Unit)
 
         api.categories().map { dtos ->
-            cache.value =
+            cache.value = dtos.toDomain()
+            loaded = true
+        }
+    }
+
+    suspend fun clear() = refreshLock.withLock {
+        cache.value = emptyList()
+        loaded = false
+    }
+
+    suspend fun create(name: String, colorArgb: Long, iconName: String): ApiResult<Category> =
+        api.createCategory(
+            CreateCategoryDto(
+                name = name,
+                color = colorArgb.argbToHex(),
+                icon = iconName,
+                sortOrder = (cache.value.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            )
+        ).map { dto ->
+            dto.toDomain().also { created -> cache.update { it + created } }
         }
 
+    suspend fun update(id: String, name: String, colorArgb: Long, iconName: String): ApiResult<Unit> {
+        val before = cache.value.firstOrNull { it.id == id }
+            ?: return ApiResult.Success(Unit)
+        val after = before.copy(name = name, colorArgb = colorArgb, iconName = iconName)
+        if (after == before) return ApiResult.Success(Unit)
+
+        return api.updateCategory(id, after.toUpdateDto(before)).map { dto ->
+            val updated = dto.toDomain()
+            cache.update { list -> list.map { if (it.id == id) updated else it } }
+        }
     }
 }

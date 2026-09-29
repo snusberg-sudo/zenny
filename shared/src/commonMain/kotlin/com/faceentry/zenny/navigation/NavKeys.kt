@@ -1,7 +1,6 @@
 package com.faceentry.zenny.navigation
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -15,6 +14,7 @@ import kotlinx.serialization.modules.polymorphic
 @Serializable data object Stats : ZennyRoute
 @Serializable data object  Settings : ZennyRoute
 @Serializable data object AddExpense : ZennyRoute
+@Serializable data object Categories : ZennyRoute
 //@Serializable data object ScanReceipt : ZennyRoute
 //@Serializable data class ExpenseDetail(val id: String) : ZennyRoute
 
@@ -28,6 +28,7 @@ val ZennyNavConfig = SavedStateConfiguration {
             subclass(Stats::class, Stats.serializer())
             subclass(Settings::class, Settings.serializer())
             subclass(AddExpense::class, AddExpense.serializer())
+            subclass(Categories::class, Categories.serializer())
         }
     }
 }
