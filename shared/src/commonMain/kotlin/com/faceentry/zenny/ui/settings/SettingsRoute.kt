@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faceentry.zenny.LocalAppContainer
 
 @Composable
 fun SettingsRoute(
@@ -11,8 +12,11 @@ fun SettingsRoute(
     onManagePaymentMethods: () -> Unit,
     onRecurring: () -> Unit,
     onExportCsv: () -> Unit,
-    onSignedOut: () -> Unit,
-    viewModel: SettingsViewModel = viewModel { SettingsViewModel() }
+    viewModel: SettingsViewModel = LocalAppContainer.current.let { container ->
+        viewModel {
+            SettingsViewModel(container.authRepository, container.categoryRepository, container.settingsRepository)
+        }
+    }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -23,6 +27,6 @@ fun SettingsRoute(
         onManagePaymentMethods = onManagePaymentMethods,
         onRecurring = onRecurring,
         onExportCsv = onExportCsv,
-        onSignOut = { viewModel.signOut(onSignedOut) }
+        onSignOut = viewModel::signOut
     )
 }

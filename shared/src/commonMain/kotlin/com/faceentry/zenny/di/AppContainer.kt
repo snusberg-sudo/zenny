@@ -1,17 +1,48 @@
 package com.faceentry.zenny.di
 
+import com.faceentry.zenny.data.local.InMemoryPreferencesStore
+import com.faceentry.zenny.data.local.PreferencesStore
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.remote.TokenStore
 import com.faceentry.zenny.data.remote.ZennyApi
+import com.faceentry.zenny.data.remote.ZennyLog
 import com.faceentry.zenny.data.remote.ZennyHttpClient
 import com.faceentry.zenny.data.repository.AuthRepository
+import com.faceentry.zenny.data.repository.CategoryRepository
+import com.faceentry.zenny.data.repository.SettingsRepository
+import io.ktor.client.plugins.auth.authProviders
+import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 
-data class ZennyConfig(val baseUrl: String)
+/** [enableLogging] is true for debug builds only; it gates all HTTP and error logging. */
+data class ZennyConfig(val baseUrl: String, val enableLogging: Boolean = false)
 
-class AppContainer(config: ZennyConfig) {
-    private val tokenStore: TokenStore = InMemoryTokenStore()
-    private val httpClient = ZennyHttpClient.create(config.baseUrl, tokenStore)
+/** [tokenStore] and [preferences] are platform-specific: Keystore/SharedPreferences on Android, Keychain/UserDefaults on iOS. */
+class AppContainer(
+    config: ZennyConfig,
+    tokenStore: TokenStore = InMemoryTokenStore(),
+    preferences: PreferencesStore = InMemoryPreferencesStore()
+) {
+    init {
+        ZennyLog.enabled = config.enableLogging
+    }
+
+    private val httpClient = ZennyHttpClient.create(
+        baseUrl = config.baseUrl,
+        tokenStore = tokenStore,
+        onUnauthorized = { authRepository.endSession() },
+        enableLogging = config.enableLogging
+    )
     private val api = ZennyApi(httpClient)
 
-    val authRepository by lazy { AuthRepository(api, tokenStore) }
+    val authRepository: AuthRepository by lazy { AuthRepository(api, tokenStore, ::clearSessionState) }
+    val categoryRepository: CategoryRepository by lazy { CategoryRepository(api) }
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(preferences) }
+
+    private suspend fun clearSessionState() {
+        // The Auth plugin caches the token it loaded; without this it keeps sending the old one.
+        httpClient.authProviders
+            .filterIsInstance<BearerAuthProvider>()
+            .forEach { it.clearToken() }
+        categoryRepository.clear()
+    }
 }

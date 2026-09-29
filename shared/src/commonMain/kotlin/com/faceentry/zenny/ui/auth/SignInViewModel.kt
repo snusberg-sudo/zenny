@@ -1,11 +1,11 @@
 package com.faceentry.zenny.ui.auth
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.faceentry.zenny.data.remote.ApiResult
-import com.faceentry.zenny.data.remote.ZennyApi
 import com.faceentry.zenny.data.remote.ZennyError
 import com.faceentry.zenny.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +50,7 @@ class SignInViewModel(
     val state: StateFlow<SignInUiState> = _state.asStateFlow()
 
     fun togglePasswordVisibility() {
-        _state.value = _state.value.copy(passwordVisible = !_state.value.passwordVisible)
+        _state.update { it.copy(passwordVisible = !it.passwordVisible) }
     }
 
     fun submit() {
@@ -87,10 +87,17 @@ class SignInViewModel(
         }
     }
 
+    /**
+     * This ViewModel outlives the sign-in screen, so once navigation has happened the event
+     * is consumed and the password dropped; otherwise signing out would bounce straight back in.
+     */
+    fun onSignedInHandled() {
+        password.clearText()
+        _state.update { it.copy(signedIn = false, passwordVisible = false) }
+    }
+
     fun onFieldEdited() {
-        if (_state.value.error != null) {
-            _state.value = _state.value.copy(error = null)
-        }
+        _state.update { if (it.error != null) it.copy(error = null) else it }
     }
 
     private companion object {

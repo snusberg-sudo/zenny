@@ -15,27 +15,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MovableContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.ui.theme.ZennyTheme
-import com.faceentry.zenny.ui.theme.ZennyTypography
-import kotlinx.coroutines.selects.select
+import com.faceentry.zenny.ui.theme.resolve
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -54,6 +54,8 @@ import zenny.shared.generated.resources.ic_wallet
 import zenny.shared.generated.resources.settings_account
 import zenny.shared.generated.resources.settings_appearance
 import zenny.shared.generated.resources.settings_categories
+import zenny.shared.generated.resources.settings_categories_summary_many
+import zenny.shared.generated.resources.settings_categories_summary_one
 import zenny.shared.generated.resources.settings_currency
 import zenny.shared.generated.resources.settings_currency_value
 import zenny.shared.generated.resources.settings_export
@@ -114,7 +116,10 @@ fun SettingsScreen(
                         icon = Res.drawable.ic_category,
                         iconTint = colors.primary,
                         title = stringResource(Res.string.settings_categories),
-                        subtitle = state.categoriesSummary,
+                        subtitle = state.categoryCount?.let { count ->
+                            if (count == 1) stringResource(Res.string.settings_categories_summary_one)
+                            else stringResource(Res.string.settings_categories_summary_many, count)
+                        },
                         onClick = onManageCategories
                     )
                     RowDivider()
@@ -141,11 +146,11 @@ fun SettingsScreen(
                 SettingsCard(contentPadding = 16.dp) {
                     Text(
                         text = stringResource(Res.string.settings_theme),
-                        style = ZennyTheme.typography.build().titleSmall,
+                        style = MaterialTheme.typography.titleSmall,
                         color = colors.onSurface
                     )
                     Spacer(Modifier.height(11.dp))
-                    ThemeSegmentedControl(state.themeMode, onThemeChange)
+                    ThemeSegmentedControl(state.themeMode.resolve(), onThemeChange)
                 }
             }
 
@@ -214,7 +219,7 @@ fun SettingsScreen(
 private fun SectionCaption(text: String, top: Dp = 20.dp) {
     Text(
         text = text,
-        style = ZennyTheme.typography.build().labelSmall,
+        style = MaterialTheme.typography.labelSmall,
         color = ZennyTheme.colors.onSurfaceMuted,
         modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = top, bottom = 9.dp)
     )
@@ -258,7 +263,7 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -326,7 +331,7 @@ private fun ThemeSegmentedControl(
                     .height(42.dp)
                     .clip(ZennyTheme.shapes.Pill)
                     .background(if (on) colors.surface else Color.Transparent, ZennyTheme.shapes.Pill)
-                    .clickable { onSelect(mode) },
+                    .selectable(selected = on, role = Role.RadioButton) { onSelect(mode) },
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
