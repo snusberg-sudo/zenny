@@ -2,14 +2,18 @@ package com.faceentry.zenny.data.remote
 
 import com.faceentry.zenny.data.remote.dto.CategoryDto
 import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
+import com.faceentry.zenny.data.remote.dto.DataEnvelope
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
 import com.faceentry.zenny.data.remote.dto.SignInResponseDto
+import com.faceentry.zenny.data.remote.dto.UpdateCategoryDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
+import io.ktor.client.plugins.auth.AuthCircuitBreaker
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -25,34 +29,57 @@ suspend inline fun <T> safeCall(block: () -> T): ApiResult<T> = try {
     ApiResult.Failure(
         if (e.response.status == HttpStatusCode.Unauthorized) ZennyError.Unauthorized
         else ZennyError.Http(e.response.status.value, e.response.bodyAsText())
-    )
+    ).logged(e)
 } catch (e: ServerResponseException) {
     ApiResult.Failure(
         ZennyError.Http(
             e.response.status.value,
             body = e.response.bodyAsText()
         )
-    )
-} catch (_: HttpRequestTimeoutException) {
-    ApiResult.Failure(ZennyError.Timeout)
-} catch (_: IOException) {
-    ApiResult.Failure(ZennyError.Offline)
+    ).logged(e)
+} catch (e: HttpRequestTimeoutException) {
+    ApiResult.Failure(ZennyError.Timeout).logged(e)
+} catch (e: IOException) {
+    ApiResult.Failure(ZennyError.Offline).logged(e)
 } catch (e: Throwable) {
-    ApiResult.Failure(ZennyError.Unexpected(e))
+    ApiResult.Failure(ZennyError.Unexpected(e)).logged(e)
 }
+
+/**
+ * Logs the failure with its cause. Ktor's exception message embeds the whole response body
+ * (a Laravel stack trace, for instance), so it is flattened and capped instead.
+ */
+fun ApiResult.Failure.logged(cause: Throwable): ApiResult.Failure {
+    val detail = when (val e = error) {
+        is ZennyError.Http -> "HTTP ${e.status} ${e.body.orEmpty().compact()}"
+        else -> "${e::class.simpleName}: ${cause.message.orEmpty().compact()}"
+    }
+    ZennyLog.d("ZennyApi", detail)
+    return this
+}
+
+private fun String.compact(max: Int = 300): String =
+    replace(Regex("\\s+"), " ").take(max)
 
 class ZennyApi(private val client: HttpClient) {
     suspend fun signIn(email: String, password: String): ApiResult<SignInResponseDto> = safeCall {
         client.post("api/auth/login") {
+            // Keep the Auth plugin out of sign-in: otherwise a wrong password (401) is re-sent
+            // with whatever token was saved before.
+            attributes.put(AuthCircuitBreaker, Unit)
             setBody(SignInRequestDto(email, password))
         }.body()
     }
 
     suspend fun categories(): ApiResult<List<CategoryDto>> = safeCall {
-        client.get("api/categories/list").body()
+        client.get("api/categories/list").body<DataEnvelope<List<CategoryDto>>>().data
     }
 
     suspend fun createCategory(body: CreateCategoryDto): ApiResult<CategoryDto> = safeCall {
-        client.post("api/categories/create") { setBody(body) }.body()
+        client.post("api/categories/create") { setBody(body) }.body<DataEnvelope<CategoryDto>>().data
+    }
+
+    suspend fun updateCategory(id: String, body: UpdateCategoryDto): ApiResult<CategoryDto> = safeCall {
+        client.patch("api/categories/$id") { setBody(body) }.body<DataEnvelope<CategoryDto>>().data
     }
 }
