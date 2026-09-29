@@ -28,27 +28,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.Expenses
 import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyNavConfig
+import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.action_add_expense
 import zenny.shared.generated.resources.ic_add
 import zenny.shared.generated.resources.ic_home
 import zenny.shared.generated.resources.ic_home_filled
@@ -66,11 +70,11 @@ import zenny.shared.generated.resources.tab_stats
 @Composable
 fun MainShellPortal(
     rootBackStack: MutableList<NavKey>,
-    onAddExpense: () -> Unit,
-    onSignedOut: () -> Unit
+    onAddExpense: () -> Unit
 ) {
     val tabs = rememberNavBackStack(ZennyNavConfig, Home)
-    val current = tabs.lastOrNull() ?: Home
+    // Sub-screens like Categories sit on top of their tab; the tab stays highlighted.
+    val current = tabs.lastOrNull { it in TopLevelTabs } ?: Home
     val colors = ZennyTheme.colors
 
     Scaffold(
@@ -79,7 +83,7 @@ fun MainShellPortal(
         bottomBar = {
             ZennyNavBar(
                 current = current,
-                onSelect = { tab -> if (tab != current) tabs.apply { clear(); add(tab) }},
+                onSelect = { tab -> if (tab != tabs.lastOrNull()) tabs.apply { clear(); add(tab) } },
                 onAdd = onAddExpense
             )
         }
@@ -93,16 +97,18 @@ fun MainShellPortal(
                 entry<Expenses> { PlaceholderScreen("Expenses") }
                 entry<Stats> { PlaceholderScreen("Stats") }
                 entry<Settings> { SettingsRoute(
-                    onManageCategories = {},
+                    onManageCategories = { tabs.add(Categories) },
                     onManagePaymentMethods = {},
                     onRecurring = {},
-                    onExportCsv = {},
-                    onSignedOut = {}
+                    onExportCsv = {}
                 ) }
+                entry<Categories> { CategoryRoute(onBack = { tabs.removeLastOrNull() }) }
             }
         )
     }
 }
+
+private val TopLevelTabs = setOf(Home, Expenses, Stats, Settings)
 
 @Composable
 fun ZennyNavBar(
@@ -157,12 +163,12 @@ fun ZennyNavBar(
                     shape = shapes.Card
                 )
                 .clip(shapes.Card)
-                .clickable(onClick = onAdd),
+                .clickable(role = Role.Button, onClick = onAdd),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_add),
-                contentDescription = null,
+                contentDescription = stringResource(Res.string.action_add_expense),
                 tint = colors.background,
                 modifier = Modifier.size(30.dp)
             )
@@ -185,9 +191,11 @@ fun NavTab(
 
     Column(
         modifier = modifier
+            .semantics { this.selected = selected }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Tab,
                 onClick = { onSelect(key) }
             )
             .padding(vertical = 6.dp),
@@ -205,7 +213,7 @@ fun NavTab(
         ) {
             Icon(
                 painter = painterResource(if (selected) iconFilled else icon),
-                contentDescription = label,
+                contentDescription = null,
                 tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )

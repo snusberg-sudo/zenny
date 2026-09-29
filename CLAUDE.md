@@ -1,0 +1,173 @@
+# Zenny
+
+Personal expense tracker. Kotlin Multiplatform with **shared Compose Multiplatform UI** —
+Android and iOS render the same composables. Currency is JPY: amounts are whole yen,
+stored as `Long`, never a decimal type.
+
+Planned scope: expense tracking, OCR receipt scan, auto-categorization, search & filter,
+monthly summaries and charts, payment method tracking, subscription/recurring tracking.
+
+## Modules
+
+```
+zenny-mobile/
+├── shared/         ← everything: data layer, domain, and the Compose UI
+├── androidApp/     ← MainActivity, ZennyApplication, res/, manifest. Nothing else.
+└── iosApp/         ← Xcode project; ContentView wraps MainViewControllerKt
+```
+
+`androidApp` and `iosApp` are thin entry points. If a screen or a repository is being
+added there, it belongs in `shared` instead.
+
+## Source sets
+
+```
+shared/src/
+├── commonMain/kotlin/com/faceentry/zenny/
+│   ├── data/
+│   │   ├── remote/      ZennyApi, ZennyHttpClient, TokenStore, dto/
+│   │   ├── local/       PreferencesStore (theme …); SQLDelight not built yet
+│   │   ├── mapper/      DTO ↔ domain
+│   │   └── repository/  AuthRepository, CategoryRepository, …
+│   ├── data/domain/     Category, ZennyThemeMode — no Compose, no Ktor imports
+│   ├── ui/theme/        Color, Shape, Type, Theme (design tokens); category colours/icons live in ui/category/
+│   ├── di/              AppContainer, LocalAppContainer
+│   ├── navigation/      NavKeys
+│   └── ui/<feature>/    Screen + ViewModel + Route, one package per feature
+├── commonMain/composeResources/   drawable/, values/, font/
+├── androidMain/  HttpEngine.android.kt (OkHttp), KeystoreTokenStore, SharedPreferencesStore, PlatformLog
+└── iosMain/      HttpEngine.ios.kt (Darwin), KeychainTokenStore, UserDefaultsStore, PlatformLog, MainViewController.kt
+```
+
+**Default everything to `commonMain`.** Only demote to a platform source set when the
+compiler forces it. `iosX64` is deliberately not a target — Compose Multiplatform no
+longer publishes for the Intel simulator.
+
+## Layering
+
+UI → repository → (api | local). Rules:
+
+- A ViewModel imports from `repository` and `domain` only. If it imports `data.remote`, a DTO has leaked.
+- `domain/` types carry no Compose or Ktor types. Colours are `Long` ARGB, icons are stable `String` names, dates are ISO strings at the wire boundary.
+- Repositories are the single source of truth and hold state in a `StateFlow`. One instance each, in `AppContainer`. Never construct one per screen — that would also mean one `HttpClient` per screen.
+- Screen state (`SignInUiState`) stays in its feature package; only genuinely shared types go in `domain/`.
+
+## Conventions
+
+**Results.** The API returns `ApiResult<T>` (`Success`/`Failure`), not `kotlin.Result`.
+Failures are `ZennyError`, a sealed **interface** — not a `Throwable`. A `Throwable`
+subclass must never be an `object`: its constructor captures a stack trace once and its
+cause is mutable shared state. `ZennyError.Unexpected` *has* a cause; it isn't one.
+
+**Coroutines.** `viewModelScope.launch` for calls; validate *before* launching. Never
+wrap Ktor in `withContext(Dispatchers.IO)` — it suspends without blocking. Any broad
+`catch (e: Throwable)` must rethrow `CancellationException` first.
+
+**State.** `_state.update { it.copy(…) }`, never `_state.value = _state.value.copy(…)`.
+Text fields use `TextFieldState` held on the ViewModel, outside the UI state data class.
+
+**Screens are stateless.** `XScreen(state, callbacks)` + `XRoute()` that owns the
+ViewModel and reads `LocalAppContainer`. Previews target `XScreen`.
+
+**Design tokens only.** `ZennyTheme.colors.surface`, `ZennyTheme.shapes.Field`,
+`ZennyTheme.spacing.screen`. Never a raw hex in a screen. One-off sizes from the
+prototype (14.5sp, 10.5sp captions) may stay inline; anything reused becomes a token.
+`Zenny.dc.html` (the Claude Design prototype) is the source of truth for measurements.
+
+**Typography and fonts.** Read `MaterialTheme.typography` (built once in `ZennyTheme`); never call
+`ZennyTypography.build()` in a screen. Only Manrope ships — Japanese glyphs fall back to the platform
+CJK font (checked on Android; not yet on iOS).
+
+**Accessibility.** Tappable non-text things get a `contentDescription` (string resource) and a
+`Role` (`clickable(role = Role.Button)`, `selectable(role = Role.RadioButton)`, tabs `Role.Tab`).
+Decorative icons next to a text label stay `null`.
+
+**Errors to copy** go through `ui/common/toMessage()`. A screen with a more specific
+message handles that case first and falls through.
+
+## Resources
+
+Compose Resources, not Android `res/`. Files go in
+`shared/src/commonMain/composeResources/`; accessors generate on build.
+
+- **Icons: Android XML vector drawables, not SVG** — Compose Multiplatform supports SVG everywhere *except* Android. Export from fonts.google.com/icons, style **Rounded**, weight 300.
+- Filenames lowercase with underscores: `ic_mail.xml` → `Res.drawable.ic_mail`.
+- Tab icons need outlined + filled pairs (`ic_home`, `ic_home_filled`) — static exports can't animate the `FILL` axis.
+- Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it.
+- `androidApp/res/` holds only what the OS reads before Kotlin runs: launcher icon, `app_name`, and the window theme/background.
+
+## Navigation
+
+Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
+
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`.
+- **Tabs** (`MainShell.kt`): `Home`, `Expenses`, `Stats`, `Settings`.
+
+A key is registered in exactly one of them. The Scaffold lives in `MainShell` and nowhere
+else; feature screens return a `Column`/`LazyColumn`.
+
+Keys implement `NavKey`, are `@Serializable`, and descend from a sealed `ZennyRoute`
+registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
+`rememberNavBackStack` needs the explicit `SavedStateConfiguration`.
+
+## Tests
+
+Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
+iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
+error mapping, all repositories, and the Sign-in, Category and Settings ViewModels.
+
+- **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
+  (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
+  `testApi { json(…) }`, `RecordedRequests` and the `categoryJson`/`listJson` fixtures (they mimic Laravel: integer ids,
+  `{"data": …}` envelope).
+- **ViewModel tests** extend `MainDispatcherTest` (swaps `Dispatchers.Main`) and wait for results from the mock
+  engine's threads with `state.awaitState { … }` (real-time timeout; a plain `withTimeout` inside `runTest` is virtual).
+- **Test names must be legal on Kotlin/Native:** no `,` `(` `)` `.` `:` etc. in backtick names. The Android run won't warn
+  about this; `:shared:compileTestKotlinIosSimulatorArm64` will.
+- Avoid GET failures with a 5xx in tests that use real time (ViewModels): the client retries them with a
+  multi-second exponential delay. Use a 403 instead. `runTest` skips the delay.
+- Not covered: `KeystoreTokenStore` / `KeychainTokenStore` (need a device or simulator) and composable UI.
+
+CI (`.github/workflows/ci.yml`): Android job runs the tests plus debug and release (R8) builds; iOS job runs the
+simulator tests, then `xcodebuild -target iosApp` to exercise the Swift host, `Info.plist` and the Gradle build phase.
+
+## KMP gotchas
+
+- **`androidx.*` in `commonMain` is Android-only** unless JetBrains publishes an `org.jetbrains.androidx.*` mirror. navigation3, lifecycle and Compose all need the JetBrains coordinates; versions do not match the androidx ones.
+- The CMP build can lag androidx signatures. `NavDisplay.onBack` is `() -> Unit` here, not `(Int) -> Unit`.
+- Kotlin top-level functions become `<FileName>Kt.function()` in Swift.
+- Framework `baseName = "Shared"` — the `import Shared` in Swift is case-sensitive.
+- `gradlew` needs the execute bit committed (`git update-index --chmod=+x gradlew`) or Xcode's build phase fails.
+- Use `api(...)` not `implementation(...)` for anything whose types Swift must see.
+
+## Commands
+
+```bash
+./gradlew :shared:linkDebugFrameworkIosSimulatorArm64   # real iOS compile errors
+./gradlew :androidApp:assembleDebug
+./gradlew :androidApp:assembleRelease -Pzenny.releaseBaseUrl=https://…   # R8 + shrinkResources, unsigned
+./gradlew :shared:allTests
+```
+
+Xcode swallows Gradle failures into "PhaseScriptExecution failed" — run the link task
+directly to see the actual error.
+
+**Session.** The 401 hook is a `handleResponseExceptionWithRequest` in `ZennyHttpClient`, not `validateResponse`: with
+`expectSuccess` Ktor's built-in validator throws first, so a `validateResponse` block never runs. Sign-in opts out of the Auth
+plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. ViewModels live in the activity's store, not the nav entry's, so a screen that reacts to a one-shot state flag (`SignInUiState.signedIn`) must consume it, or it re-fires when the screen returns.
+
+Logging is gated by `ZennyLog.enabled`, set from `ZennyConfig.enableLogging` (debug builds only), so
+release builds print nothing. Logcat filters: `tag:HttpClient` for requests/responses (Ktor's `Logging` is routed there
+through `platformLog`; its default SLF4J logger prints nothing on Android) and `tag:ZennyApi`
+for failures caught by `safeCall`, with the status and a 300-character slice of the error
+body. Logging is capped at `LogLevel.HEADERS`; never ship `BODY` (tokens and amounts).
+
+Backend (Laravel): every payload is wrapped as `{"data": ...}` (`DataEnvelope`), and the
+client must send `Accept: application/json` or an unauthenticated call becomes a 500
+("Route [login] not defined"). Only idempotent requests are retried; never retry a POST.
+
+## Unsettled
+
+- **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
+- Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
+- Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.

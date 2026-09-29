@@ -7,9 +7,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.faceentry.zenny.LocalAppContainer
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SignInRoute(
@@ -27,7 +24,10 @@ fun SignInRoute(
     }
 
     LaunchedEffect(state.signedIn) {
-        if (state.signedIn) onSignedIn()
+        if (state.signedIn) {
+            onSignedIn()
+            viewModel.onSignedInHandled()
+        }
     }
 
     SignInScreen(

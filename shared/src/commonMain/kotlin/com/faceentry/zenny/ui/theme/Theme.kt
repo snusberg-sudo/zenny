@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 
@@ -18,7 +19,6 @@ object ZennyTheme {
     val shapes get() = ZennyShapes
     val spacing get() = ZennySpacing
     val elevation get() = ZennyElevation
-    val typography get() = ZennyTypography
 }
 
 @Composable
@@ -28,7 +28,10 @@ fun ZennyTheme(
     fontFamily: FontFamily = ZennyTypography.getFontFamily(),
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) zennyDarkColors(accent) else zennyLightColors(accent)
+    val colors = remember(darkTheme, accent) {
+        if (darkTheme) zennyDarkColors(accent) else zennyLightColors(accent)
+    }
+    val typography = remember(fontFamily) { ZennyTypography.build(fontFamily) }
 
     val material = if (darkTheme) {
         darkColorScheme(
@@ -75,7 +78,7 @@ fun ZennyTheme(
     CompositionLocalProvider(LocalZennyColors provides colors) {
         MaterialTheme(
             colorScheme = material,
-            typography = ZennyTypography.build(fontFamily),
+            typography = typography,
             shapes = ZennyShapes.material,
             content = content
         )

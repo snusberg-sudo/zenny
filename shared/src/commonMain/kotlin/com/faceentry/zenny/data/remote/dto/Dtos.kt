@@ -37,11 +37,18 @@ data class CategoryDto(
     @SerialName("sort_order") val sortOrder: Int = 0
 )
 
+/** The backend wraps every payload as `{ "data": ... }`. */
+@Serializable
+data class DataEnvelope<T>(
+    val data: T
+)
+
 @Serializable
 data class CreateCategoryDto(
     val name: String,
     val color: String? = null,
-    val icon: String? = null
+    val icon: String? = null,
+    @SerialName("sort_order") val sortOrder: Int? = null
 )
 
 @Serializable
