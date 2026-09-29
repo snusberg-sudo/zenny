@@ -1,31 +1,25 @@
-This is a Kotlin Multiplatform project targeting Android, iOS.
+# Zenny
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Personal expense tracker (JPY). Kotlin Multiplatform with a shared Compose Multiplatform UI: Android and
+iOS render the same composables. See [CLAUDE.md](./CLAUDE.md) for architecture, conventions and gotchas.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Layout
 
-### Running the apps
+- [`shared/`](./shared/src) is the data layer, domain and all UI (`commonMain`), plus thin `androidMain` / `iosMain` pieces.
+- [`androidApp/`](./androidApp) is the Android entry point.
+- [`iosApp/`](./iosApp) is the Xcode project; it wraps `MainViewController` from the `Shared` framework.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+## Running
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+- Android: `./gradlew :androidApp:installDebug`. Debug talks to `http://10.0.2.2:8000/` (the host machine from the emulator).
+- iOS: open [`iosApp/`](./iosApp) in Xcode and run. The API URL is `ZENNY_BASE_URL` in `iosApp/Configuration/Config.xcconfig`.
+- Release (Android): `./gradlew :androidApp:assembleRelease -Pzenny.releaseBaseUrl=https://your.api/`. R8 and resource shrinking are on.
+  The APK is unsigned; add a signing config before distributing.
 
-### Running tests
+## Checks
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+- `./gradlew :shared:compileKotlinIosSimulatorArm64` shows real iOS compile errors.
+- `./gradlew :shared:testAndroidHostTest` and `./gradlew :shared:iosSimulatorArm64Test` run the tests (same suite, in `commonTest`).
+- CI (GitHub Actions, `.github/workflows/ci.yml`) runs both test suites and the Android debug/release and Xcode builds on every push to `main` and every pull request.
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
-
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+Seeded backend login for local development: `test@example.com` / `password`.
