@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.remote.dto
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -89,4 +90,35 @@ data class UpdatePaymentMethodDto(
     val type: String? = null,
     val note: String? = null,
     @SerialName("is_default") val isDefault: Boolean? = null
+)
+
+// - Expenses -------------------------------------------------------------------------------------
+
+/**
+ * `amount` is a `decimal(12,2)` column, which Laravel may send as `"1320.00"` or `1320`; the lenient
+ * JSON config reads either into this string, and the mapper turns it into whole yen.
+ */
+@Serializable
+data class ExpenseDto(
+    val id: String,
+    val amount: String,
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("payment_method_id") val paymentMethodId: String,
+    @Serializable(with = LenientLocalDateSerializer::class)
+    @SerialName("spent_on") val spentOn: LocalDate,
+    @SerialName("merchant_name") val merchantName: String? = null,
+    val memo: String? = null
+)
+
+@Serializable
+data class CreateExpenseDto(
+    /** Whole yen; JPY has no minor unit. */
+    val amount: Long,
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("payment_method_id") val paymentMethodId: String,
+    @Serializable(with = LenientLocalDateSerializer::class)
+    @SerialName("spent_on") val spentOn: LocalDate,
+    @SerialName("merchant_name") val merchantName: String? = null,
+    val memo: String? = null
+    // No currency: the column defaults to JPY, the only currency the app supports.
 )

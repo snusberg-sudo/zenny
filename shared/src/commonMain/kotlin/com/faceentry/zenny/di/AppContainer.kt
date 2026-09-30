@@ -9,6 +9,7 @@ import com.faceentry.zenny.data.remote.ZennyLog
 import com.faceentry.zenny.data.remote.ZennyHttpClient
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
+import com.faceentry.zenny.data.repository.ExpenseRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import io.ktor.client.plugins.auth.authProviders
@@ -38,6 +39,7 @@ class AppContainer(
     val authRepository: AuthRepository by lazy { AuthRepository(api, tokenStore, ::clearSessionState) }
     val categoryRepository: CategoryRepository by lazy { CategoryRepository(api) }
     val paymentMethodRepository: PaymentMethodRepository by lazy { PaymentMethodRepository(api) }
+    val expenseRepository: ExpenseRepository by lazy { ExpenseRepository(api) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(preferences) }
 
     private suspend fun clearSessionState() {
@@ -47,5 +49,6 @@ class AppContainer(
             .forEach { it.clearToken() }
         categoryRepository.clear()
         paymentMethodRepository.clear()
+        expenseRepository.clear()
     }
 }

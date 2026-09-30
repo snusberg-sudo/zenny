@@ -2,8 +2,10 @@ package com.faceentry.zenny.data.remote
 
 import com.faceentry.zenny.data.remote.dto.CategoryDto
 import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
+import com.faceentry.zenny.data.remote.dto.CreateExpenseDto
 import com.faceentry.zenny.data.remote.dto.CreatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.DataEnvelope
+import com.faceentry.zenny.data.remote.dto.ExpenseDto
 import com.faceentry.zenny.data.remote.dto.PaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.UpdatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
@@ -98,5 +100,11 @@ class ZennyApi(private val client: HttpClient) {
 
     suspend fun updatePaymentMethod(id: String, body: UpdatePaymentMethodDto): ApiResult<PaymentMethodDto> = safeCall {
         client.patch("api/payment-methods/$id") { setBody(body) }.body<DataEnvelope<PaymentMethodDto>>().data
+    }
+
+    // The expenses table exists on the backend; the route is assumed, like the payment-method ones.
+
+    suspend fun createExpense(body: CreateExpenseDto): ApiResult<ExpenseDto> = safeCall {
+        client.post("api/expenses") { setBody(body) }.body<DataEnvelope<ExpenseDto>>().data
     }
 }

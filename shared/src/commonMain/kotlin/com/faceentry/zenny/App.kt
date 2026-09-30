@@ -17,9 +17,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
+import com.faceentry.zenny.navigation.AddExpense
 import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.MainShell
 import com.faceentry.zenny.navigation.PaymentMethods
@@ -27,6 +30,7 @@ import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
+import com.faceentry.zenny.ui.expense.AddExpenseRoute
 import com.faceentry.zenny.ui.components.MainShellPortal
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -76,6 +80,11 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
         backStack = backStack,
         // Behind the animating screens, so the window colour (system theme) never flashes through.
         modifier = Modifier.background(ZennyTheme.colors.background),
+        // Each entry gets its own ViewModels, cleared when it is popped: Add expense opens with a blank form.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator()
+        ),
         // Sign-in <-> app is a change of context, not a step deeper: fade through.
         transitionSpec = { ZennyMotion.fadeThrough() },
         popTransitionSpec = { ZennyMotion.fadeThrough() },
@@ -90,7 +99,7 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
             entry<MainShell> {
                 MainShellPortal(
                     rootBackStack = backStack,
-                    onAddExpense = {}
+                    onAddExpense = { backStack.add(AddExpense) }
                 )
             }
             entry<Categories>(
@@ -105,6 +114,12 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     NavDisplay.popTransitionSpec { ZennyMotion.pop() }
             ) {
                 PaymentMethodRoute(onBack = { backStack.removeLastOrNull() })
+            }
+            entry<AddExpense>(
+                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
+                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
+            ) {
+                AddExpenseRoute(onDone = { backStack.removeLastOrNull() })
             }
         }
     )

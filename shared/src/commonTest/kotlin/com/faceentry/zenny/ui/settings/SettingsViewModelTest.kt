@@ -15,6 +15,7 @@ import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.paymentMethodJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,11 +111,15 @@ class SettingsViewModelTest : MainDispatcherTest() {
 
     @Test
     fun `summaries start out loading`() = runTest {
-        val f = Fixture { json(twoCategories) }
+        // Hold every reply until the loading state has been checked; how soon an unheld reply lands differs by platform.
+        val release = CompletableDeferred<Unit>()
+        val f = Fixture { release.await(); json(twoCategories) }
 
-        // The mock engine answers on another thread, so the first state is still the loading one.
         assertTrue(f.viewModel.state.value.categoriesLoading)
         assertTrue(f.viewModel.state.value.paymentMethodsLoading)
+
+        release.complete(Unit)
+        f.viewModel.state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading }
     }
 
     @Test

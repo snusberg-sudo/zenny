@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,7 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.ui.theme.ZennyTheme
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.action_cancel
@@ -42,7 +46,8 @@ fun SheetTextField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String? = null,
-    error: StringResource? = null
+    error: StringResource? = null,
+    leadingIcon: DrawableResource? = null
 ) {
     val colors = ZennyTheme.colors
 
@@ -54,8 +59,17 @@ fun SheetTextField(
                 .background(colors.surfaceVariant, RoundedCornerShape(16.dp))
                 .then(if (error != null) Modifier.border(1.5.dp, colors.error, RoundedCornerShape(16.dp)) else Modifier)
                 .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
+            if (leadingIcon != null) {
+                Icon(
+                    painter = painterResource(leadingIcon),
+                    contentDescription = null,
+                    tint = colors.onSurfaceMuted,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = caption,

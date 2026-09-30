@@ -75,3 +75,14 @@ fun paymentMethodJson(
 ) = """{"id":$id,"name":"$name","type":"$type",""" +
     (if (note != null) """"note":"$note",""" else "") +
     """"is_default":$isDefault,"is_active":$isActive}"""
+
+/** An expense as Laravel would send it: integer ids, `decimal(12,2)` amount as a string. */
+fun expenseJson(
+    id: Int,
+    amount: String = "\"1320.00\"",
+    categoryId: Int = 1,
+    paymentMethodId: Int = 1,
+    spentOn: String = "2026-09-30",
+    merchant: String? = null
+) = """{"id":$id,"amount":$amount,"category_id":$categoryId,"payment_method_id":$paymentMethodId,""" +
+    """"spent_on":"$spentOn"""" + (if (merchant != null) ""","merchant_name":"$merchant"""" else "") + "}"

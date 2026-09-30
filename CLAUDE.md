@@ -163,7 +163,7 @@ directly to see the actual error.
 
 **Session.** The 401 hook is a `handleResponseExceptionWithRequest` in `ZennyHttpClient`, not `validateResponse`: with
 `expectSuccess` Ktor's built-in validator throws first, so a `validateResponse` block never runs. Sign-in opts out of the Auth
-plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. ViewModels live in the activity's store, not the nav entry's, so a screen that reacts to a one-shot state flag (`SignInUiState.signedIn`) must consume it, or it re-fires when the screen returns.
+plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. Root back-stack entries get their own ViewModel store (`rememberViewModelStoreNavEntryDecorator` in `App`), cleared when the entry is popped, so Add expense opens blank each time. Tab screens share the `MainShell` entry's store and outlive tab switches. A screen that reacts to a one-shot state flag (`SignInUiState.signedIn`, `AddExpenseUiState.saved`) still consumes it.
 
 Logging is gated by `ZennyLog.enabled`, set from `ZennyConfig.enableLogging` (debug builds only), so
 release builds print nothing. Logcat filters: `tag:HttpClient` for requests/responses (Ktor's `Logging` is routed there
@@ -178,5 +178,6 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 ## Unsettled
 
 - **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
+- Expenses: only creating is wired (`POST api/expenses`, amount sent as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently). Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
 - Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.

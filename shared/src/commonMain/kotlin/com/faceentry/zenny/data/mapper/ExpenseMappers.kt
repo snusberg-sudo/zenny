@@ -1,0 +1,18 @@
+package com.faceentry.zenny.data.mapper
+
+import com.faceentry.zenny.data.domain.Expense
+import com.faceentry.zenny.data.remote.dto.ExpenseDto
+
+fun ExpenseDto.toDomain(): Expense = Expense(
+    id = id,
+    amountYen = amount.toYen(),
+    categoryId = categoryId,
+    paymentMethodId = paymentMethodId,
+    spentOn = spentOn,
+    merchant = merchantName?.takeIf { it.isNotBlank() },
+    memo = memo?.takeIf { it.isNotBlank() }
+)
+
+/** `"1320.00"`, `"1320"` → 1320. Yen has no fraction, so anything after the point is dropped. */
+internal fun String.toYen(): Long =
+    trim().substringBefore('.').toLongOrNull() ?: 0L

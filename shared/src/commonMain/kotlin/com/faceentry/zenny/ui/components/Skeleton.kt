@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -32,13 +34,6 @@ fun TextSkeleton(
     modifier: Modifier = Modifier,
     widthHint: String = "00 items · loading text"
 ) {
-    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse),
-        label = "skeletonAlpha"
-    )
-
     Text(
         text = widthHint,
         style = style,
@@ -46,9 +41,26 @@ fun TextSkeleton(
         maxLines = 1,
         modifier = modifier
             .clearAndSetSemantics { }
-            // Alpha in the layer, so the pulse redraws without recomposing.
-            .graphicsLayer { this.alpha = alpha }
-            .clip(RoundedCornerShape(6.dp))
-            .background(ZennyTheme.colors.surfaceContainer)
+            .skeleton(RoundedCornerShape(6.dp))
     )
+}
+
+/** A pulsing block standing in for a tile or card that hasn't loaded yet. Size it with [modifier]. */
+@Composable
+fun BoxSkeleton(modifier: Modifier, shape: Shape = ZennyTheme.shapes.Field) {
+    Box(modifier.clearAndSetSemantics { }.skeleton(shape))
+}
+
+@Composable
+private fun Modifier.skeleton(shape: Shape): Modifier {
+    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse),
+        label = "skeletonAlpha"
+    )
+    // Alpha in the layer, so the pulse redraws without recomposing.
+    return graphicsLayer { this.alpha = alpha }
+        .clip(shape)
+        .background(ZennyTheme.colors.surfaceContainer)
 }
