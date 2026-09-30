@@ -82,6 +82,9 @@ CJK font (checked on Android; not yet on iOS).
 `Role` (`clickable(role = Role.Button)`, `selectable(role = Role.RadioButton)`, tabs `Role.Tab`).
 Decorative icons next to a text label stay `null`.
 
+**Shared pieces** for Settings sub-screens live in `ui/components/`: `DetailHeader` + `LoadError` (`DetailScreen.kt`)
+and `SheetTextField` / `SheetLabel` / `SheetActions` for edit sheets (`Sheet.kt`). Reuse them rather than copying.
+
 **Errors to copy** go through `ui/common/toMessage()`. A screen with a more specific
 message handles that case first and falls through.
 
@@ -100,12 +103,12 @@ Compose Resources, not Android `res/`. Files go in
 
 Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`, `Categories`.
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`, `Categories`, `PaymentMethods`.
 - **Tabs** (`MainShell.kt`): `Home`, `Expenses`, `Stats`, `Settings`.
 
 **Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
 everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
-(Categories) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
+(Categories, PaymentMethods) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
 from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
 `adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
 
@@ -120,7 +123,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category and Settings ViewModels.
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod and Settings ViewModels.
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use

@@ -63,3 +63,15 @@ fun listJson(vararg categories: String) = """{"data":[${categories.joinToString(
 
 /** The JSON body a request was sent with (ContentNegotiation produces TextContent). */
 fun HttpRequestData.bodyText(): String = (body as TextContent).text
+
+/** A payment method with the table's columns (`name`, `type`, `is_active`) plus the assumed `note`/`is_default`. */
+fun paymentMethodJson(
+    id: Int,
+    name: String,
+    type: String = "cash",
+    note: String? = null,
+    isDefault: Boolean = false,
+    isActive: Boolean = true
+) = """{"id":$id,"name":"$name","type":"$type",""" +
+    (if (note != null) """"note":"$note",""" else "") +
+    """"is_default":$isDefault,"is_active":$isActive}"""

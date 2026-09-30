@@ -14,7 +14,12 @@ fun SettingsRoute(
     onExportCsv: () -> Unit,
     viewModel: SettingsViewModel = LocalAppContainer.current.let { container ->
         viewModel {
-            SettingsViewModel(container.authRepository, container.categoryRepository, container.settingsRepository)
+            SettingsViewModel(
+                container.authRepository,
+                container.categoryRepository,
+                container.paymentMethodRepository,
+                container.settingsRepository
+            )
         }
     }
 ) {

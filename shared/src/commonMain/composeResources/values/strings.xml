@@ -78,4 +78,25 @@
 
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
+    <string name="settings_payment_methods_summary_none">None yet · cash, cards, IC, QR</string>
+
+    <string name="payment_methods_title">Payment methods</string>
+    <string name="payment_methods_default">DEFAULT</string>
+    <string name="payment_methods_info">The default method is pre-selected on new expenses. IC card covers Suica, PASMO and ICOCA.</string>
+    <string name="payment_methods_empty">No payment methods yet. Add the ways you pay: cash, cards, IC card or QR.</string>
+    <string name="payment_method_add">Add payment method</string>
+    <string name="payment_method_new_title">New payment method</string>
+    <string name="payment_method_edit_title">Edit payment method</string>
+    <string name="payment_method_edit_name">NAME</string>
+    <string name="payment_method_edit_note">NOTE (OPTIONAL)</string>
+    <string name="payment_method_note_placeholder">e.g. JCB ···· 4412</string>
+    <string name="payment_method_edit_type">Type</string>
+    <string name="payment_method_make_default">Use as default</string>
+    <string name="payment_method_make_default_desc">Pre-selected on new expenses</string>
+    <string name="payment_method_err_name">Give the payment method a name</string>
+    <string name="payment_type_cash">Cash</string>
+    <string name="payment_type_credit_card">Card</string>
+    <string name="payment_type_ic_card">IC card</string>
+    <string name="payment_type_qr">QR pay</string>
+    <string name="payment_type_other">Other</string>
 </resources>

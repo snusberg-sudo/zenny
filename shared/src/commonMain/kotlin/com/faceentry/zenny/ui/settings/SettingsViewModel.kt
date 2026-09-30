@@ -7,6 +7,7 @@ import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
+import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,9 +20,13 @@ data class SettingsUiState(
     /** `null` while following the system setting. */
     val themeMode: ZennyThemeMode? = null,
     val email: String = "",
-    /** `null` until the list has loaded, so the row shows no subtitle rather than a wrong "0". */
+    /** True until the first load finishes. The row shows a skeleton meanwhile. */
+    val categoriesLoading: Boolean = true,
+    /** `null` if the list couldn't be loaded, so the row shows no subtitle rather than a wrong "0". */
     val categoryCount: Int? = null,
-    val paymentMethodsSummary: String = "",
+    val paymentMethodsLoading: Boolean = true,
+    /** Names in list order; `null` if they couldn't be loaded, like [categoryCount]. */
+    val paymentMethodNames: List<String>? = null,
     val recurringSummary: String = "",
     val currencyCode: String = "JPY",
     val monthStartLabel: String = "1st",
@@ -31,6 +36,7 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val categoryRepository: CategoryRepository,
+    private val paymentMethodRepository: PaymentMethodRepository,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
@@ -42,11 +48,25 @@ class SettingsViewModel(
                 _state.update { it.copy(themeMode = mode) }
             }
         }
+        // A cached list comes back without suspending, before the first frame, so no skeleton flashes.
         viewModelScope.launch {
             if (categoryRepository.refresh() is ApiResult.Success) {
                 categoryRepository.categories.collect { list ->
-                    _state.update { it.copy(categoryCount = list.size) }
+                    _state.update { it.copy(categoriesLoading = false, categoryCount = list.size) }
                 }
+            } else {
+                _state.update { it.copy(categoriesLoading = false) }
+            }
+        }
+        viewModelScope.launch {
+            if (paymentMethodRepository.refresh() is ApiResult.Success) {
+                paymentMethodRepository.paymentMethods.collect { list ->
+                    _state.update {
+                        it.copy(paymentMethodsLoading = false, paymentMethodNames = list.map { method -> method.name })
+                    }
+                }
+            } else {
+                _state.update { it.copy(paymentMethodsLoading = false) }
             }
         }
     }

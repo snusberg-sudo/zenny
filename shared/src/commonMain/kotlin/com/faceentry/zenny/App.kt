@@ -22,11 +22,13 @@ import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
 import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.MainShell
+import com.faceentry.zenny.navigation.PaymentMethods
 import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.components.MainShellPortal
+import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
 import com.faceentry.zenny.data.domain.ZennyThemeMode
@@ -97,6 +99,12 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     NavDisplay.popTransitionSpec { ZennyMotion.pop() }
             ) {
                 CategoryRoute(onBack = { backStack.removeLastOrNull() })
+            }
+            entry<PaymentMethods>(
+                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
+                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
+            ) {
+                PaymentMethodRoute(onBack = { backStack.removeLastOrNull() })
             }
         }
     )

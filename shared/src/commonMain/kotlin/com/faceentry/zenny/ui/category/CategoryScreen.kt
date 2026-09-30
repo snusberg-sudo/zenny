@@ -26,29 +26,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.ui.components.DetailHeader
+import com.faceentry.zenny.ui.components.LoadError
 import com.faceentry.zenny.ui.theme.ZennyTheme
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.action_back
-import zenny.shared.generated.resources.action_retry
 import zenny.shared.generated.resources.category_add
 import zenny.shared.generated.resources.categories_title
 import zenny.shared.generated.resources.categories_usage_many
 import zenny.shared.generated.resources.categories_usage_none
 import zenny.shared.generated.resources.categories_usage_one
-import zenny.shared.generated.resources.ic_add
-import zenny.shared.generated.resources.ic_arrow_back
 import zenny.shared.generated.resources.ic_chevron_right
 
 @Composable
@@ -64,59 +59,19 @@ fun CategoryScreen(
 
     Column(modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.background)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            HeaderIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.action_back), colors.onSurface, onBack)
-
-            Text(
-                text = stringResource(Res.string.categories_title),
-                style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-
-            HeaderIconButton(Res.drawable.ic_add, stringResource(Res.string.category_add), colors.onSurfaceVariant, onAdd)
-        }
+        DetailHeader(
+            title = stringResource(Res.string.categories_title),
+            addDescription = stringResource(Res.string.category_add),
+            onBack = onBack,
+            onAdd = onAdd
+        )
 
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = colors.primary, strokeWidth = 2.5.dp)
             }
 
-            state.categories.isEmpty() && state.error != null -> Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 34.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(state.error),
-                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .height(44.dp)
-                        .clip(ZennyTheme.shapes.Pill)
-                        .background(colors.primarySoft)
-                        .clickable(role = Role.Button, onClick = onRetry)
-                        .padding(horizontal = 22.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(Res.string.action_retry),
-                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
-                        color = colors.primary
-                    )
-                }
-            }
+            state.categories.isEmpty() && state.error != null -> LoadError(state.error, onRetry)
 
             else -> LazyColumn(
                 contentPadding = PaddingValues(
@@ -164,29 +119,6 @@ fun CategoryScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HeaderIconButton(
-    icon: DrawableResource,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = description,
-            tint = tint,
-            modifier = Modifier.size(24.dp)
-        )
     }
 }
 

@@ -88,7 +88,7 @@ class ZennyApiTest {
         val created = api.createCategory(CreateCategoryDto("Pets", "#A94FC9", "pets", sortOrder = 4)).success()
 
         assertEquals(HttpMethod.Post, recorded.last.method)
-        assertEquals("/api/categories/create", recorded.last.url.encodedPath)
+        assertEquals("/api/categories", recorded.last.url.encodedPath)
         val body = recorded.last.bodyText()
         assertTrue(""""sort_order":4""" in body, body)
         assertTrue(""""color":"#A94FC9"""" in body, body)

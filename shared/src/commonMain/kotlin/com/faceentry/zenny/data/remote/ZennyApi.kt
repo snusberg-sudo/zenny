@@ -2,7 +2,10 @@ package com.faceentry.zenny.data.remote
 
 import com.faceentry.zenny.data.remote.dto.CategoryDto
 import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
+import com.faceentry.zenny.data.remote.dto.CreatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.DataEnvelope
+import com.faceentry.zenny.data.remote.dto.PaymentMethodDto
+import com.faceentry.zenny.data.remote.dto.UpdatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
 import com.faceentry.zenny.data.remote.dto.SignInResponseDto
 import com.faceentry.zenny.data.remote.dto.UpdateCategoryDto
@@ -72,14 +75,28 @@ class ZennyApi(private val client: HttpClient) {
     }
 
     suspend fun categories(): ApiResult<List<CategoryDto>> = safeCall {
-        client.get("api/categories/list").body<DataEnvelope<List<CategoryDto>>>().data
+        client.get("api/categories").body<DataEnvelope<List<CategoryDto>>>().data
     }
 
     suspend fun createCategory(body: CreateCategoryDto): ApiResult<CategoryDto> = safeCall {
-        client.post("api/categories/create") { setBody(body) }.body<DataEnvelope<CategoryDto>>().data
+        client.post("api/categories") { setBody(body) }.body<DataEnvelope<CategoryDto>>().data
     }
 
     suspend fun updateCategory(id: String, body: UpdateCategoryDto): ApiResult<CategoryDto> = safeCall {
         client.patch("api/categories/$id") { setBody(body) }.body<DataEnvelope<CategoryDto>>().data
+    }
+
+    // The backend has a payment_methods table but no routes yet; these paths mirror the category ones.
+
+    suspend fun paymentMethods(): ApiResult<List<PaymentMethodDto>> = safeCall {
+        client.get("api/payment-methods").body<DataEnvelope<List<PaymentMethodDto>>>().data
+    }
+
+    suspend fun createPaymentMethod(body: CreatePaymentMethodDto): ApiResult<PaymentMethodDto> = safeCall {
+        client.post("api/payment-methods") { setBody(body) }.body<DataEnvelope<PaymentMethodDto>>().data
+    }
+
+    suspend fun updatePaymentMethod(id: String, body: UpdatePaymentMethodDto): ApiResult<PaymentMethodDto> = safeCall {
+        client.patch("api/payment-methods/$id") { setBody(body) }.body<DataEnvelope<PaymentMethodDto>>().data
     }
 }

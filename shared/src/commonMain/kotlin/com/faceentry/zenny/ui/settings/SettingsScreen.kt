@@ -30,10 +30,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.ZennyThemeMode
+import com.faceentry.zenny.ui.components.TextSkeleton
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
 import org.jetbrains.compose.resources.DrawableResource
@@ -65,6 +67,7 @@ import zenny.shared.generated.resources.settings_money
 import zenny.shared.generated.resources.settings_month_start
 import zenny.shared.generated.resources.settings_month_start_desc
 import zenny.shared.generated.resources.settings_payment_methods
+import zenny.shared.generated.resources.settings_payment_methods_summary_none
 import zenny.shared.generated.resources.settings_recurring
 import zenny.shared.generated.resources.settings_sign_out
 import zenny.shared.generated.resources.settings_signed_in
@@ -120,6 +123,7 @@ fun SettingsScreen(
                             if (count == 1) stringResource(Res.string.settings_categories_summary_one)
                             else stringResource(Res.string.settings_categories_summary_many, count)
                         },
+                        subtitleLoading = state.categoriesLoading,
                         onClick = onManageCategories
                     )
                     RowDivider()
@@ -127,7 +131,11 @@ fun SettingsScreen(
                         icon = Res.drawable.ic_wallet,
                         iconTint = colors.primary,
                         title = stringResource(Res.string.settings_payment_methods),
-                        subtitle = state.paymentMethodsSummary,
+                        subtitle = state.paymentMethodNames?.let { names ->
+                            if (names.isEmpty()) stringResource(Res.string.settings_payment_methods_summary_none)
+                            else names.joinToString(", ")
+                        },
+                        subtitleLoading = state.paymentMethodsLoading,
                         onClick = onManagePaymentMethods
                     )
                     RowDivider()
@@ -254,6 +262,8 @@ private fun SettingsRow(
     iconTint: Color,
     title: String,
     subtitle: String? = null,
+    /** Shows a placeholder line where [subtitle] will appear. */
+    subtitleLoading: Boolean = false,
     trailingValue: String? = null,
     titleColor: Color = ZennyTheme.colors.onSurface,
     onClick: (() -> Unit)? = null
@@ -281,12 +291,19 @@ private fun SettingsRow(
                 style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
                 color = titleColor
             )
-            if (subtitle != null) {
+            val subtitleStyle = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            if (subtitleLoading) {
+                Spacer(Modifier.height(2.dp))
+                TextSkeleton(style = subtitleStyle)
+            } else if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                    color = colors.onSurfaceMuted
+                    style = subtitleStyle,
+                    color = colors.onSurfaceMuted,
+                    // The payment-method names can run long.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

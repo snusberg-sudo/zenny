@@ -57,3 +57,36 @@ data class UpdateCategoryDto(
     val color: String? = null,
     val icon: String? = null
 )
+
+// - Payment methods ------------------------------------------------------------------------------
+
+/**
+ * The `payment_methods` table has `name`, `type` and `is_active`; `note` and `is_default` are
+ * assumed additions (the prototype shows both) and default to empty when the backend omits them.
+ */
+@Serializable
+data class PaymentMethodDto(
+    val id: String,
+    val name: String,
+    val type: String,
+    val note: String? = null,
+    @SerialName("is_default") val isDefault: Boolean = false,
+    @SerialName("is_active") val isActive: Boolean = true
+)
+
+@Serializable
+data class CreatePaymentMethodDto(
+    val name: String,
+    val type: String,
+    val note: String? = null,
+    @SerialName("is_default") val isDefault: Boolean? = null
+)
+
+/** Only changed fields are sent. An empty [note] clears it; `null` leaves it alone. */
+@Serializable
+data class UpdatePaymentMethodDto(
+    val name: String? = null,
+    val type: String? = null,
+    val note: String? = null,
+    @SerialName("is_default") val isDefault: Boolean? = null
+)

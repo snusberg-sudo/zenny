@@ -5,18 +5,22 @@ import com.faceentry.zenny.data.local.InMemoryPreferencesStore
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
+import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.awaitState
 import com.faceentry.zenny.testing.categoryJson
 import com.faceentry.zenny.testing.json
 import com.faceentry.zenny.testing.listJson
+import com.faceentry.zenny.testing.paymentMethodJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsViewModelTest : MainDispatcherTest() {
 
@@ -28,10 +32,12 @@ class SettingsViewModelTest : MainDispatcherTest() {
         private val api = testApi(tokens, handler = handler)
         val auth = AuthRepository(api, tokens) {}
         val categories = CategoryRepository(api)
-        val viewModel = SettingsViewModel(auth, categories, settings)
+        val paymentMethods = PaymentMethodRepository(api)
+        val viewModel = SettingsViewModel(auth, categories, paymentMethods, settings)
     }
 
     private val twoCategories = listJson(categoryJson(1, "Food"), categoryJson(2, "Rent"))
+    private val twoMethods = listJson(paymentMethodJson(1, "Cash"), paymentMethodJson(2, "Credit card", "credit_card"))
 
     @Test
     fun `category count appears once the list has loaded`() = runTest {
@@ -79,5 +85,65 @@ class SettingsViewModelTest : MainDispatcherTest() {
         f.viewModel.signOut()
 
         assertNull(tokens.accessToken())
+    }
+
+    @Test
+    fun `payment method names appear once the list has loaded`() = runTest {
+        val f = Fixture { request ->
+            if ("payment-methods" in request.url.encodedPath) json(twoMethods) else json(twoCategories)
+        }
+
+        val state = f.viewModel.state.awaitState { it.paymentMethodNames != null }
+
+        assertEquals(listOf("Cash", "Credit card"), state.paymentMethodNames)
+    }
+
+    @Test
+    fun `payment method names stay hidden when the list cannot be loaded`() = runTest {
+        val f = Fixture { request ->
+            if ("payment-methods" in request.url.encodedPath) json("{}", HttpStatusCode.Forbidden) else json(twoCategories)
+        }
+
+        f.paymentMethods.refresh()
+        assertNull(f.viewModel.state.value.paymentMethodNames)
+    }
+
+    @Test
+    fun `summaries start out loading`() = runTest {
+        val f = Fixture { json(twoCategories) }
+
+        // The mock engine answers on another thread, so the first state is still the loading one.
+        assertTrue(f.viewModel.state.value.categoriesLoading)
+        assertTrue(f.viewModel.state.value.paymentMethodsLoading)
+    }
+
+    @Test
+    fun `loading ends together with the count`() = runTest {
+        val f = Fixture { json(twoCategories) }
+
+        val state = f.viewModel.state.awaitState { !it.categoriesLoading }
+
+        assertEquals(2, state.categoryCount, "never a frame with loading off and no count yet")
+    }
+
+    @Test
+    fun `a failed load stops the skeleton and shows no count`() = runTest {
+        val f = Fixture { json("{}", HttpStatusCode.Forbidden) }
+
+        val state = f.viewModel.state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading }
+
+        assertNull(state.categoryCount)
+        assertNull(state.paymentMethodNames)
+    }
+
+    @Test
+    fun `an already loaded list skips the skeleton`() = runTest {
+        val f = Fixture { json(twoCategories) }
+        f.categories.refresh()
+
+        val vm = SettingsViewModel(f.auth, f.categories, f.paymentMethods, f.settings)
+
+        assertFalse(vm.state.value.categoriesLoading)
+        assertEquals(2, vm.state.value.categoryCount)
     }
 }

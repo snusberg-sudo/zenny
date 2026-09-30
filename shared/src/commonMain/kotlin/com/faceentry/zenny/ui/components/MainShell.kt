@@ -42,6 +42,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.Expenses
 import com.faceentry.zenny.navigation.Home
+import com.faceentry.zenny.navigation.PaymentMethods
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyMotion
@@ -99,9 +100,9 @@ fun MainShellPortal(
                 entry<Expenses> { PlaceholderScreen("Expenses") }
                 entry<Stats> { PlaceholderScreen("Stats") }
                 entry<Settings> { SettingsRoute(
-                    // Categories covers the bottom bar, so it lives on the root stack, not the tab stack.
+                    // These cover the bottom bar, so they live on the root stack, not the tab stack.
                     onManageCategories = { rootBackStack.add(Categories) },
-                    onManagePaymentMethods = {},
+                    onManagePaymentMethods = { rootBackStack.add(PaymentMethods) },
                     onRecurring = {},
                     onExportCsv = {}
                 ) }
