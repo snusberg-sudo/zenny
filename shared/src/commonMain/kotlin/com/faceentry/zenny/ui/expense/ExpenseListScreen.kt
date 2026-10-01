@@ -1,6 +1,29 @@
 package com.faceentry.zenny.ui.expense
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.faceentry.zenny.data.domain.PaymentMethod
+import kotlinx.datetime.format
+import kotlinx.datetime.format.MonthNames
+import kotlinx.datetime.format.Padding
+import kotlinx.datetime.format.char
+import zenny.shared.generated.resources.expenses_filters
+import zenny.shared.generated.resources.expenses_filters_active
+import zenny.shared.generated.resources.expenses_no_filter_matches
+import zenny.shared.generated.resources.filter_amount_between
+import zenny.shared.generated.resources.filter_amount_max
+import zenny.shared.generated.resources.filter_amount_min
+import zenny.shared.generated.resources.filter_range_3months_long
+import zenny.shared.generated.resources.filter_range_month
+import zenny.shared.generated.resources.filter_remove
+import zenny.shared.generated.resources.filter_reset
+import zenny.shared.generated.resources.ic_close
+import zenny.shared.generated.resources.ic_tune
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +102,12 @@ fun ExpenseListScreen(
     onRetry: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
+    onOpenFilters: () -> Unit,
+    onToggleCategory: (String) -> Unit,
+    onTogglePaymentMethod: (String) -> Unit,
+    onClearDateRange: () -> Unit,
+    onClearAmounts: () -> Unit,
+    onResetFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = ZennyTheme.colors
@@ -90,7 +119,24 @@ fun ExpenseListScreen(
             color = colors.onSurface,
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp)
         )
-        SearchField(search, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            SearchField(search, Modifier.weight(1f))
+            FilterButton(state.filter.activeCount, onOpenFilters)
+        }
+        if (state.hasExpenses && state.filter.isActive) {
+            ActiveFilters(
+                filter = state.filter,
+                categories = state.categories,
+                paymentMethods = state.paymentMethods,
+                onToggleCategory = onToggleCategory,
+                onTogglePaymentMethod = onTogglePaymentMethod,
+                onClearDateRange = onClearDateRange,
+                onClearAmounts = onClearAmounts
+            )
+        }
 
         when {
             state.loading -> ExpenseListSkeleton()
@@ -114,7 +160,9 @@ fun ExpenseListScreen(
                     )
                 ) {
                     if (state.groups.isEmpty()) {
-                        item(key = "no-matches") { NoMatches(search.text.toString().trim()) }
+                        item(key = "no-matches") {
+                            NoMatches(search.text.toString().trim(), state.filter.isActive, onResetFilters)
+                        }
                     }
                     // One card per day holding its rows: days are short, so per-row items buy nothing.
                     items(state.groups, key = { it.date.toString() }) { group ->
@@ -295,14 +343,158 @@ private fun Footer(count: Int, totalYen: Long) {
 }
 
 @Composable
-private fun NoMatches(query: String) {
-    Text(
-        text = stringResource(Res.string.expenses_no_matches, query),
-        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-        color = ZennyTheme.colors.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 40.dp)
-    )
+private fun NoMatches(query: String, filtersActive: Boolean, onResetFilters: () -> Unit) {
+    val colors = ZennyTheme.colors
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = if (query.isNotEmpty()) stringResource(Res.string.expenses_no_matches, query)
+            else stringResource(Res.string.expenses_no_filter_matches),
+            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (filtersActive) {
+            Text(
+                text = stringResource(Res.string.filter_reset),
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold),
+                color = colors.primary,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(ZennyTheme.shapes.Small)
+                    .clickable(role = Role.Button, onClick = onResetFilters)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+/** The filter sheet's button; filled and dotted while any filter is on. */
+@Composable
+private fun FilterButton(activeCount: Int, onClick: () -> Unit) {
+    val colors = ZennyTheme.colors
+    val active = activeCount > 0
+    val description = if (active) stringResource(Res.string.expenses_filters_active, activeCount)
+    else stringResource(Res.string.expenses_filters)
+
+    Box(
+        modifier = Modifier
+            .size(50.dp)
+            .clip(ZennyTheme.shapes.Medium)
+            .background(if (active) colors.primaryContainer else colors.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_tune),
+            contentDescription = null,
+            tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
+        if (active) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 9.dp, end = 9.dp)
+                    .size(8.dp)
+                    .background(colors.primary, RoundedCornerShape(4.dp))
+            )
+        }
+    }
+}
+
+/** "Sep 1", in a custom date range chip. */
+private val RangeDayFormat = LocalDate.Format {
+    monthName(MonthNames.ENGLISH_ABBREVIATED)
+    char(' ')
+    day(padding = Padding.NONE)
+}
+
+/** One removable chip per active filter, under the search field. */
+@Composable
+private fun ActiveFilters(
+    filter: ExpenseFilter,
+    categories: List<Category>,
+    paymentMethods: List<PaymentMethod>,
+    onToggleCategory: (String) -> Unit,
+    onTogglePaymentMethod: (String) -> Unit,
+    onClearDateRange: () -> Unit,
+    onClearAmounts: () -> Unit
+) {
+    val rangeLabel = when (filter.range) {
+        DateRange.AllTime -> null
+        DateRange.ThisMonth -> stringResource(Res.string.filter_range_month)
+        DateRange.LastThreeMonths -> stringResource(Res.string.filter_range_3months_long)
+        DateRange.Custom -> {
+            val start = filter.customStart
+            val end = filter.customEnd
+            when {
+                start == null || end == null -> null
+                start == end -> start.format(RangeDayFormat)
+                else -> "${start.format(RangeDayFormat)} – ${end.format(RangeDayFormat)}"
+            }
+        }
+    }
+    val min = filter.minYen
+    val max = filter.maxYen
+    val amountLabel = when {
+        min != null && max != null -> stringResource(Res.string.filter_amount_between, min.groupedDigits(), max.groupedDigits())
+        min != null -> stringResource(Res.string.filter_amount_min, min.groupedDigits())
+        max != null -> stringResource(Res.string.filter_amount_max, max.groupedDigits())
+        else -> null
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        rangeLabel?.let { RemovableChip(it, onClearDateRange) }
+        amountLabel?.let { RemovableChip(it, onClearAmounts) }
+        categories.filter { it.id in filter.categoryIds }.forEach { category ->
+            RemovableChip(category.name) { onToggleCategory(category.id) }
+        }
+        paymentMethods.filter { it.id in filter.paymentMethodIds }.forEach { method ->
+            RemovableChip(method.name) { onTogglePaymentMethod(method.id) }
+        }
+    }
+}
+
+@Composable
+private fun RemovableChip(label: String, onRemove: () -> Unit) {
+    val colors = ZennyTheme.colors
+    val description = stringResource(Res.string.filter_remove, label)
+
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.primaryContainer)
+            .clickable(role = Role.Button, onClick = onRemove)
+            .clearAndSetSemantics { contentDescription = description; role = Role.Button }
+            .padding(start = 13.dp, end = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+            color = colors.onPrimaryContainer,
+            maxLines = 1
+        )
+        Icon(
+            painter = painterResource(Res.drawable.ic_close),
+            contentDescription = null,
+            tint = colors.onPrimaryContainer,
+            modifier = Modifier.size(15.dp)
+        )
+    }
 }
 
 @Composable
@@ -409,17 +601,17 @@ private val previewState = ExpenseListUiState(
 @Preview
 @Composable
 private fun ExpenseListScreenPreview() = ZennyTheme {
-    ExpenseListScreen(previewState, TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
+    ExpenseListScreen(previewState, TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun ExpenseListScreenEmptyPreview() = ZennyTheme {
-    ExpenseListScreen(ExpenseListUiState(), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
+    ExpenseListScreen(ExpenseListUiState(), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun ExpenseListScreenLoadingPreview() = ZennyTheme {
-    ExpenseListScreen(ExpenseListUiState(loading = true), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
+    ExpenseListScreen(ExpenseListUiState(loading = true), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 }

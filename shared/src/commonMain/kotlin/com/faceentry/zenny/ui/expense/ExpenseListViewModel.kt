@@ -1,6 +1,7 @@
 package com.faceentry.zenny.ui.expense
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,7 +23,10 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Clock
 
 /** One expense as the list shows it. [category] and [paymentType] are null if they've since been removed. */
 @Immutable
@@ -45,11 +49,17 @@ data class ExpenseDayGroup(
 @Immutable
 data class ExpenseListUiState(
     val groups: List<ExpenseDayGroup> = emptyList(),
-    /** Count and total of what is shown, so they follow the search. */
+    /** Count and total of what is shown, so they follow the search and filters. */
     val shownCount: Int = 0,
     val shownTotalYen: Long = 0,
-    /** False when nothing has been logged at all, as opposed to nothing matching the search. */
+    /** False when nothing has been logged at all, as opposed to nothing matching the search or filters. */
     val hasExpenses: Boolean = false,
+    val filter: ExpenseFilter = ExpenseFilter(),
+    /** For the filter sheet's chips. */
+    val categories: List<Category> = emptyList(),
+    val paymentMethods: List<PaymentMethod> = emptyList(),
+    val filterSheetOpen: Boolean = false,
+    val rangePickerOpen: Boolean = false,
     val loading: Boolean = false,
     /** A pull-to-refresh is in flight. */
     val refreshing: Boolean = false,
@@ -59,9 +69,13 @@ data class ExpenseListUiState(
 class ExpenseListViewModel(
     private val expenses: ExpenseRepository,
     private val categories: CategoryRepository,
-    private val paymentMethods: PaymentMethodRepository
+    private val paymentMethods: PaymentMethodRepository,
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 ) : ViewModel() {
     val search = TextFieldState()
+    /** The filter sheet's amount boxes; digits only. Read into [ExpenseFilter] by [onAmountsChanged]. */
+    val minAmount = TextFieldState()
+    val maxAmount = TextFieldState()
 
     private val _state = MutableStateFlow(ExpenseListUiState())
     val state: StateFlow<ExpenseListUiState> = _state.asStateFlow()
@@ -80,6 +94,51 @@ class ExpenseListViewModel(
 
     /** The route calls this as [search] changes. */
     fun onSearchChanged() = _state.update { it.rebuilt() }
+
+    fun openFilters() = _state.update { it.copy(filterSheetOpen = true) }
+
+    fun closeFilters() = _state.update { it.copy(filterSheetOpen = false) }
+
+    fun toggleCategory(id: String) = updateFilter { it.copy(categoryIds = it.categoryIds.toggled(id)) }
+
+    fun togglePaymentMethod(id: String) = updateFilter { it.copy(paymentMethodIds = it.paymentMethodIds.toggled(id)) }
+
+    /** Custom asks for the dates first; the range only changes once they're picked. */
+    fun selectRange(range: DateRange) {
+        if (range == DateRange.Custom) _state.update { it.copy(rangePickerOpen = true) }
+        else updateFilter { it.copy(range = range, customStart = null, customEnd = null) }
+    }
+
+    fun setCustomRange(start: LocalDate, end: LocalDate) {
+        _state.update { it.copy(rangePickerOpen = false) }
+        updateFilter { it.copy(range = DateRange.Custom, customStart = minOf(start, end), customEnd = maxOf(start, end)) }
+    }
+
+    fun dismissRangePicker() = _state.update { it.copy(rangePickerOpen = false) }
+
+    /** The route calls this as [minAmount] or [maxAmount] changes. */
+    fun onAmountsChanged() = updateFilter {
+        it.copy(minYen = minAmount.text.toString().toYenBound(), maxYen = maxAmount.text.toString().toYenBound())
+    }
+
+    fun clearDateRange() = selectRange(DateRange.AllTime)
+
+    fun clearAmounts() {
+        minAmount.clearText()
+        maxAmount.clearText()
+        onAmountsChanged()
+    }
+
+    fun resetFilters() {
+        minAmount.clearText()
+        maxAmount.clearText()
+        updateFilter { ExpenseFilter() }
+    }
+
+    private fun updateFilter(change: (ExpenseFilter) -> ExpenseFilter) =
+        _state.update { it.copy(filter = change(it.filter)).rebuilt() }
+
+    private fun Set<String>.toggled(id: String): Set<String> = if (id in this) this - id else this + id
 
     private fun load(force: Boolean, pulled: Boolean = false) {
         val current = _state.value
@@ -101,17 +160,23 @@ class ExpenseListViewModel(
 
     private fun ExpenseListUiState.rebuilt(): ExpenseListUiState {
         val all = expenses.expenses.value
+        // The state has `categories` and `paymentMethods` too; these are the repositories.
+        val categoryList = this@ExpenseListViewModel.categories.categories.value
+        val methodList = this@ExpenseListViewModel.paymentMethods.paymentMethods.value
+        val day = today()
         val groups = groupByDay(
-            expenses = all,
-            categories = categories.categories.value,
-            paymentMethods = paymentMethods.paymentMethods.value,
+            expenses = all.filter { filter.matches(it, day) },
+            categories = categoryList,
+            paymentMethods = methodList,
             query = search.text.toString()
         )
         return copy(
             groups = groups,
             shownCount = groups.sumOf { it.rows.size },
             shownTotalYen = groups.sumOf { it.totalYen },
-            hasExpenses = all.isNotEmpty()
+            hasExpenses = all.isNotEmpty(),
+            categories = categoryList,
+            paymentMethods = methodList
         )
     }
 }

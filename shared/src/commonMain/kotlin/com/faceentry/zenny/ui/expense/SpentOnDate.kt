@@ -51,9 +51,9 @@ fun expenseDayLabel(date: LocalDate, today: LocalDate): String =
     if (date.year == today.year) date.format(DayFormat) else date.format(SpentOnFormat)
 
 // The Material date picker works in UTC midnight millis, independent of the device's zone.
-private fun LocalDate.toPickerMillis(): Long = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+internal fun LocalDate.toPickerMillis(): Long = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
-private fun Long.pickerMillisToDate(): LocalDate =
+internal fun Long.pickerMillisToDate(): LocalDate =
     Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC).date
 
 @OptIn(ExperimentalMaterial3Api::class)
