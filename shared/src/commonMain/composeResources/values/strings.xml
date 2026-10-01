@@ -123,4 +123,15 @@
     <string name="keypad_backspace">Delete digit</string>
     <string name="action_close">Close</string>
     <string name="action_ok">OK</string>
+
+    <!-- Expense list -->
+    <string name="expenses_title">Expenses</string>
+    <string name="expenses_search">Search merchant, memo or category</string>
+    <string name="expenses_untitled">Expense</string>
+    <string name="expenses_footer_one">1 expense · ¥%1$s</string>
+    <string name="expenses_footer_many">%1$d expenses · ¥%2$s</string>
+    <string name="expenses_empty_title">No expenses to show</string>
+    <string name="expenses_empty_body">Once you log something it will appear here, grouped by day and searchable by merchant or memo.</string>
+    <string name="expenses_empty_add">Add an expense</string>
+    <string name="expenses_no_matches">Nothing matches “%1$s”</string>
 </resources>

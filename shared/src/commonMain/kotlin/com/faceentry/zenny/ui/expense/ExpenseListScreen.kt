@@ -1,0 +1,421 @@
+package com.faceentry.zenny.ui.expense
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.PaymentType
+import com.faceentry.zenny.ui.category.categoryIcon
+import com.faceentry.zenny.ui.category.composeColor
+import com.faceentry.zenny.ui.category.ink
+import com.faceentry.zenny.ui.category.tint
+import com.faceentry.zenny.ui.components.BoxSkeleton
+import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.TextSkeleton
+import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.payment.icon
+import com.faceentry.zenny.ui.payment.label
+import com.faceentry.zenny.ui.theme.ZennyTheme
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.expenses_empty_add
+import zenny.shared.generated.resources.expenses_empty_body
+import zenny.shared.generated.resources.expenses_empty_title
+import zenny.shared.generated.resources.expenses_footer_many
+import zenny.shared.generated.resources.expenses_footer_one
+import zenny.shared.generated.resources.expenses_no_matches
+import zenny.shared.generated.resources.expenses_search
+import zenny.shared.generated.resources.expenses_title
+import zenny.shared.generated.resources.expenses_untitled
+import zenny.shared.generated.resources.ic_add
+import zenny.shared.generated.resources.ic_receipt_long
+import zenny.shared.generated.resources.ic_search
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExpenseListScreen(
+    state: ExpenseListUiState,
+    search: TextFieldState,
+    today: LocalDate,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ZennyTheme.colors
+
+    Column(modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
+        Text(
+            text = stringResource(Res.string.expenses_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = colors.onSurface,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp)
+        )
+        SearchField(search, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp))
+
+        when {
+            state.loading -> ExpenseListSkeleton()
+
+            !state.hasExpenses && state.error != null -> LoadError(state.error, onRetry)
+
+            !state.hasExpenses -> EmptyState(onAdd)
+
+            else -> PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 6.dp,
+                        bottom = ZennyTheme.spacing.contentBottomInset
+                    )
+                ) {
+                    if (state.groups.isEmpty()) {
+                        item(key = "no-matches") { NoMatches(search.text.toString().trim()) }
+                    }
+                    // One card per day holding its rows: days are short, so per-row items buy nothing.
+                    items(state.groups, key = { it.date.toString() }) { group ->
+                        DayGroup(group, today)
+                    }
+                    if (state.shownCount > 0) {
+                        item(key = "footer") { Footer(state.shownCount, state.shownTotalYen) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(state: TextFieldState, modifier: Modifier = Modifier) {
+    val colors = ZennyTheme.colors
+    val textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
+    val placeholder = stringResource(Res.string.expenses_search)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .background(colors.surfaceVariant, ZennyTheme.shapes.Pill)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_search),
+            contentDescription = null,
+            tint = colors.onSurfaceMuted,
+            modifier = Modifier.size(21.dp)
+        )
+        BasicTextField(
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = textStyle,
+            cursorBrush = SolidColor(colors.primary),
+            modifier = Modifier.weight(1f),
+            decorator = { field ->
+                if (state.text.isEmpty()) {
+                    Text(placeholder, style = textStyle.copy(color = colors.onSurfaceMuted), maxLines = 1)
+                }
+                field()
+            }
+        )
+    }
+}
+
+@Composable
+private fun DayGroup(group: ExpenseDayGroup, today: LocalDate) {
+    val colors = ZennyTheme.colors
+    val captionStyle = TextStyle(fontSize = 12.5.sp, letterSpacing = 0.2.sp)
+
+    Column(Modifier.padding(bottom = 18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) {
+            Text(
+                text = expenseDayLabel(group.date, today),
+                style = captionStyle.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "¥" + group.totalYen.groupedDigits(),
+                style = captionStyle.copy(fontWeight = FontWeight.Bold),
+                color = colors.onSurfaceMuted
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(ZennyTheme.elevation.card, ZennyTheme.shapes.Card)
+                .background(colors.surface, ZennyTheme.shapes.Card)
+                .clip(ZennyTheme.shapes.Card)
+        ) {
+            group.rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline))
+                }
+                ExpenseRowItem(row)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseRowItem(row: ExpenseRow) {
+    val colors = ZennyTheme.colors
+    val category = row.category
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .background(category?.tint(colors.isDark) ?: colors.surfaceVariant, RoundedCornerShape(13.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(category?.let { categoryIcon(it.iconName) } ?: Res.drawable.ic_receipt_long),
+                contentDescription = null,
+                tint = category?.composeColor ?: colors.onSurfaceMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = row.title ?: category?.name ?: stringResource(Res.string.expenses_untitled),
+                style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (category != null) CategoryChip(category)
+                row.paymentType?.let { type ->
+                    Icon(
+                        painter = painterResource(type.icon),
+                        contentDescription = stringResource(type.label),
+                        tint = colors.onSurfaceMuted,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "¥" + row.amountYen.groupedDigits(),
+            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
+            color = colors.onSurface
+        )
+    }
+}
+
+@Composable
+private fun CategoryChip(category: Category) {
+    val colors = ZennyTheme.colors
+
+    Row(
+        modifier = Modifier
+            .background(category.tint(colors.isDark), RoundedCornerShape(7.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(Modifier.size(6.dp).background(category.composeColor, RoundedCornerShape(3.dp)))
+        Text(
+            text = category.name,
+            style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+            color = category.ink(colors.isDark),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun Footer(count: Int, totalYen: Long) {
+    val total = totalYen.groupedDigits()
+    Text(
+        text = if (count == 1) stringResource(Res.string.expenses_footer_one, total)
+        else stringResource(Res.string.expenses_footer_many, count, total),
+        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+        color = ZennyTheme.colors.onSurfaceMuted,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun NoMatches(query: String) {
+    Text(
+        text = stringResource(Res.string.expenses_no_matches, query),
+        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+        color = ZennyTheme.colors.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 40.dp)
+    )
+}
+
+@Composable
+private fun EmptyState(onAdd: () -> Unit) {
+    val colors = ZennyTheme.colors
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 34.dp, end = 34.dp, top = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(96.dp).background(colors.surfaceVariant, RoundedCornerShape(32.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_receipt_long),
+                contentDescription = null,
+                tint = colors.onSurfaceMuted,
+                modifier = Modifier.size(44.dp)
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        Text(
+            text = stringResource(Res.string.expenses_empty_title),
+            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
+            color = colors.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(Res.string.expenses_empty_body),
+            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(22.dp))
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(ZennyTheme.shapes.Pill)
+                .background(colors.primaryContainer)
+                .clickable(role = Role.Button, onClick = onAdd)
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_add),
+                contentDescription = null,
+                tint = colors.onPrimaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = stringResource(Res.string.expenses_empty_add),
+                style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
+                color = colors.onPrimaryContainer
+            )
+        }
+    }
+}
+
+/** Two days' worth of placeholder rows, laid out like the real list. */
+@Composable
+private fun ExpenseListSkeleton() {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
+        listOf(3, 2).forEach { rows ->
+            TextSkeleton(
+                style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
+                widthHint = "Wed, Sep 30",
+                modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+            )
+            BoxSkeleton(
+                modifier = Modifier.fillMaxWidth().height((62 * rows).dp),
+                shape = ZennyTheme.shapes.Card
+            )
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+}
+
+private val previewFood = Category("1", "Food & Dining", 0xFFE4572E, "restaurant", isDefault = true, sortOrder = 0)
+private val previewGroceries = Category("2", "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
+
+private val previewState = ExpenseListUiState(
+    groups = listOf(
+        ExpenseDayGroup(
+            date = LocalDate(2026, 9, 30),
+            totalYen = 2_458,
+            rows = listOf(
+                ExpenseRow("3", 1_320, "業務スーパー", previewGroceries, PaymentType.CreditCard),
+                ExpenseRow("2", 1_138, "Lawson", previewFood, PaymentType.IcCard)
+            )
+        ),
+        ExpenseDayGroup(
+            date = LocalDate(2026, 9, 28),
+            totalYen = 860,
+            rows = listOf(ExpenseRow("1", 860, null, previewFood, PaymentType.Cash))
+        )
+    ),
+    shownCount = 3,
+    shownTotalYen = 3_318,
+    hasExpenses = true
+)
+
+@Preview
+@Composable
+private fun ExpenseListScreenPreview() = ZennyTheme {
+    ExpenseListScreen(previewState, TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+}
+
+@Preview
+@Composable
+private fun ExpenseListScreenEmptyPreview() = ZennyTheme {
+    ExpenseListScreen(ExpenseListUiState(), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+}
+
+@Preview
+@Composable
+private fun ExpenseListScreenLoadingPreview() = ZennyTheme {
+    ExpenseListScreen(ExpenseListUiState(loading = true), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+}

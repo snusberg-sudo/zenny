@@ -37,6 +37,19 @@ internal val SpentOnFormat = LocalDate.Format {
     year()
 }
 
+/** "Fri, Sep 4": a day heading in the expense list. */
+private val DayFormat = LocalDate.Format {
+    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED)
+    chars(", ")
+    monthName(MonthNames.ENGLISH_ABBREVIATED)
+    char(' ')
+    day(padding = Padding.NONE)
+}
+
+/** The list heading for [date]; the year is added only when it isn't [today]'s. */
+fun expenseDayLabel(date: LocalDate, today: LocalDate): String =
+    if (date.year == today.year) date.format(DayFormat) else date.format(SpentOnFormat)
+
 // The Material date picker works in UTC midnight millis, independent of the device's zone.
 private fun LocalDate.toPickerMillis(): Long = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 

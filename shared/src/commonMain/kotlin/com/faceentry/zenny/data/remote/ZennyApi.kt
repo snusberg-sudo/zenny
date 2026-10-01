@@ -104,6 +104,10 @@ class ZennyApi(private val client: HttpClient) {
 
     // The expenses table exists on the backend; the route is assumed, like the payment-method ones.
 
+    suspend fun expenses(): ApiResult<List<ExpenseDto>> = safeCall {
+        client.get("api/expenses").body<DataEnvelope<List<ExpenseDto>>>().data
+    }
+
     suspend fun createExpense(body: CreateExpenseDto): ApiResult<ExpenseDto> = safeCall {
         client.post("api/expenses") { setBody(body) }.body<DataEnvelope<ExpenseDto>>().data
     }

@@ -10,12 +10,32 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
-/** Only creating is wired so far; listing arrives with the expense list screen. */
 class ExpenseRepository(private val api: ZennyApi) {
     private val cache = MutableStateFlow<List<Expense>>(emptyList())
+
+    /** Newest first: by date, then by id, so the one just added tops its day. */
     val expenses: StateFlow<List<Expense>> = cache.asStateFlow()
+
+    private val refreshLock = Mutex()
+    private var loaded = false
+
+    suspend fun refresh(force: Boolean = false): ApiResult<Unit> = refreshLock.withLock {
+        if (loaded && !force) return@withLock ApiResult.Success(Unit)
+
+        api.expenses().map { dtos ->
+            cache.value = dtos.map { it.toDomain() }.sortedWith(NewestFirst)
+            loaded = true
+        }
+    }
+
+    suspend fun clear() = refreshLock.withLock {
+        cache.value = emptyList()
+        loaded = false
+    }
 
     suspend fun create(
         amountYen: Long,
@@ -35,10 +55,14 @@ class ExpenseRepository(private val api: ZennyApi) {
                 memo = memo
             )
         ).map { dto ->
-            dto.toDomain().also { created -> cache.update { it + created } }
+            dto.toDomain().also { created -> cache.update { (it + created).sortedWith(NewestFirst) } }
         }
 
-    fun clear() {
-        cache.value = emptyList()
+    private companion object {
+        // Laravel ids are integers sent as strings, so "10" must sort above "9".
+        val NewestFirst: Comparator<Expense> =
+            compareByDescending<Expense> { it.spentOn }
+                .thenByDescending { it.id.toLongOrNull() }
+                .thenByDescending { it.id }
     }
 }

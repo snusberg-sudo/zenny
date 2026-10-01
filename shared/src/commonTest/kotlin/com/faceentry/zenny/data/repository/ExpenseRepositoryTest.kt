@@ -6,6 +6,7 @@ import com.faceentry.zenny.testing.RecordedRequests
 import com.faceentry.zenny.testing.bodyText
 import com.faceentry.zenny.testing.expenseJson
 import com.faceentry.zenny.testing.json
+import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -68,5 +69,82 @@ class ExpenseRepositoryTest {
         repo.create(1320, "1", "1", LocalDate(2026, 9, 7), null, null)
 
         assertEquals(1, recorded.count)
+    }
+
+    @Test
+    fun `refresh lists newest first by date then by id`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) {
+            json(listJson(
+                expenseJson(9, spentOn = "2026-09-28"),
+                expenseJson(10, spentOn = "2026-09-30"),
+                expenseJson(2, spentOn = "2026-09-30")
+            ))
+        })
+
+        val result = repo.refresh()
+
+        assertIs<ApiResult.Success<*>>(result)
+        assertEquals(HttpMethod.Get, recorded.last.method)
+        assertEquals("/api/expenses", recorded.last.url.encodedPath)
+        assertEquals(listOf("10", "2", "9"), repo.expenses.value.map { it.id })
+    }
+
+    @Test
+    fun `refresh hits the network once unless forced`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) { json(listJson(expenseJson(1))) })
+
+        repo.refresh()
+        repo.refresh()
+        assertEquals(1, recorded.count)
+
+        repo.refresh(force = true)
+        assertEquals(2, recorded.count)
+    }
+
+    @Test
+    fun `a create after refresh slots into date order`() = runTest {
+        val repo = ExpenseRepository(testApi { request ->
+            if (request.method == HttpMethod.Post) {
+                json("""{"data":${expenseJson(5, spentOn = "2026-09-29")}}""", HttpStatusCode.Created)
+            } else {
+                json(listJson(expenseJson(4, spentOn = "2026-09-30"), expenseJson(3, spentOn = "2026-09-28")))
+            }
+        })
+
+        repo.refresh()
+        repo.create(1320, "1", "1", LocalDate(2026, 9, 29), null, null)
+
+        assertEquals(listOf("4", "5", "3"), repo.expenses.value.map { it.id })
+    }
+
+    @Test
+    fun `clear empties the cache and the next refresh reloads`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) { json(listJson(expenseJson(1))) })
+
+        repo.refresh()
+        repo.clear()
+        assertTrue(repo.expenses.value.isEmpty())
+
+        repo.refresh()
+        assertEquals(2, recorded.count)
+        assertEquals(1, repo.expenses.value.size)
+    }
+
+    @Test
+    fun `a failed refresh keeps what was cached`() = runTest {
+        var fail = false
+        val repo = ExpenseRepository(testApi {
+            if (fail) json("{}", HttpStatusCode.Forbidden) else json(listJson(expenseJson(1)))
+        })
+
+        repo.refresh()
+        fail = true
+        val result = repo.refresh(force = true)
+
+        assertIs<ApiResult.Failure>(result)
+        assertEquals(listOf("1"), repo.expenses.value.map { it.id })
     }
 }

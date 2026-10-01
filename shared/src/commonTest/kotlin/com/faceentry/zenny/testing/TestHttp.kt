@@ -83,6 +83,9 @@ fun expenseJson(
     categoryId: Int = 1,
     paymentMethodId: Int = 1,
     spentOn: String = "2026-09-30",
-    merchant: String? = null
+    merchant: String? = null,
+    memo: String? = null
 ) = """{"id":$id,"amount":$amount,"category_id":$categoryId,"payment_method_id":$paymentMethodId,""" +
-    """"spent_on":"$spentOn"""" + (if (merchant != null) ""","merchant_name":"$merchant"""" else "") + "}"
+    """"spent_on":"$spentOn"""" +
+    (if (merchant != null) ""","merchant_name":"$merchant"""" else "") +
+    (if (memo != null) ""","memo":"$memo"""" else "") + "}"

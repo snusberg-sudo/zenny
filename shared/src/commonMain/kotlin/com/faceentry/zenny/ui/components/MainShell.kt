@@ -47,6 +47,7 @@ import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.navigation.ZennyNavConfig
+import com.faceentry.zenny.ui.expense.ExpenseListRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
@@ -97,7 +98,7 @@ fun MainShellPortal(
             popTransitionSpec = { ZennyMotion.fadeThrough() },
             entryProvider = entryProvider {
                 entry<Home> { PlaceholderScreen("Home") }
-                entry<Expenses> { PlaceholderScreen("Expenses") }
+                entry<Expenses> { ExpenseListRoute(onAdd = onAddExpense) }
                 entry<Stats> { PlaceholderScreen("Stats") }
                 entry<Settings> { SettingsRoute(
                     // These cover the bottom bar, so they live on the root stack, not the tab stack.
