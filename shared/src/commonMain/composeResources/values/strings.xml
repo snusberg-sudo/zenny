@@ -155,6 +155,24 @@
     <string name="home_empty_body">%1$s starts at ¥0. Add an expense and Zenny will keep the running total for you.</string>
     <string name="home_empty_add">Add first expense</string>
 
+    <!-- Stats -->
+    <string name="stats_title">Statistics</string>
+    <string name="stats_previous_month">Previous month</string>
+    <string name="stats_next_month">Next month</string>
+    <string name="stats_spent">SPENT</string>
+    <string name="stats_entries_one">1 entry</string>
+    <string name="stats_entries_many">%1$d entries</string>
+    <string name="stats_vs_previous">VS PREVIOUS</string>
+    <string name="stats_less">%1$s less</string>
+    <string name="stats_more">%1$s more</string>
+    <string name="stats_biggest">BIGGEST SLICE</string>
+    <string name="stats_by_category">By category</string>
+    <string name="stats_deleted_categories">Deleted categories</string>
+    <string name="stats_trend">Last 6 months</string>
+    <string name="stats_average">avg ¥%1$s</string>
+    <string name="stats_trend_bar">%1$s: ¥%2$s</string>
+    <string name="stats_empty_month">Nothing spent in %1$s.</string>
+
     <!-- Expense detail -->
     <string name="expense_detail_payment">Payment method</string>
     <string name="expense_detail_date">Date</string>

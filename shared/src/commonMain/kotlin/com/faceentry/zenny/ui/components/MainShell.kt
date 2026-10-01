@@ -51,6 +51,7 @@ import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.expense.ExpenseListRoute
 import com.faceentry.zenny.ui.home.HomeRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
+import com.faceentry.zenny.ui.stats.StatsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -113,7 +114,7 @@ fun MainShellPortal(
                         onOpen = { id -> rootBackStack.add(ExpenseDetail(id)) }
                     )
                 }
-                entry<Stats> { PlaceholderScreen("Stats") }
+                entry<Stats> { StatsRoute() }
                 entry<Settings> { SettingsRoute(
                     // These cover the bottom bar, so they live on the root stack, not the tab stack.
                     onManageCategories = { rootBackStack.add(Categories) },
@@ -242,12 +243,5 @@ fun NavTab(
             ),
             color = if (selected) colors.onSurface else colors.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(name: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(name, color = ZennyTheme.colors.onSurfaceMuted)
     }
 }

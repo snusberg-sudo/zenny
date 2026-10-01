@@ -44,38 +44,48 @@ internal fun summarizeMonth(expenses: List<Expense>, categories: List<Category>,
     val previousStart = LocalDate(previousEnd.year, previousEnd.month, 1)
     val previous = expenses.filter { it.spentOn in previousStart..previousEnd }.sumOf { it.amountYen }
 
-    val categoriesById = categories.associateBy { it.id }
-    val byCategory = thisMonth
-        .groupBy { categoriesById[it.categoryId] }
-        .mapValues { (_, list) -> list.sumOf { it.amountYen } }
-    // Spending in a since-deleted category has no name or colour, so it goes under "Everything else".
-    val ranked = byCategory.filterKeys { it != null }.toList().sortedByDescending { it.second }
-    val top = ranked.take(TOP_CATEGORIES)
-    val rest = ranked.drop(TOP_CATEGORIES).sumOf { it.second } + (byCategory[null] ?: 0L)
-
-    val bars: List<Pair<Category?, Long>> = top + listOfNotNull((null to rest).takeIf { rest > 0 })
-    val longest = bars.maxOfOrNull { it.second } ?: 0L
+    val shares = categoryShares(thisMonth, categories, top = TOP_CATEGORIES)
 
     return MonthSummary(
         totalYen = total,
         entries = thisMonth.size,
         dailyAverageYen = total / today.day,
-        topCategory = top.firstOrNull()?.first,
+        topCategory = shares.firstOrNull()?.category,
         previousSamePeriodYen = previous,
         changePercent = if (previous == 0L) null else percentOf(total - previous, previous),
-        shares = bars.map { (category, amount) ->
-            CategoryShare(
-                category = category,
-                amountYen = amount,
-                percent = percentOf(amount, total),
-                barFraction = if (longest == 0L) 0f else amount.toFloat() / longest
-            )
-        }
+        shares = shares
     )
 }
 
+/**
+ * [expenses] totalled by category, largest first. Past the first [top] categories the rest share one
+ * bar with a null category; so does spending in a since-deleted category, which has no name or colour.
+ */
+internal fun categoryShares(expenses: List<Expense>, categories: List<Category>, top: Int = Int.MAX_VALUE): List<CategoryShare> {
+    val total = expenses.sumOf { it.amountYen }
+    val categoriesById = categories.associateBy { it.id }
+    val byCategory = expenses
+        .groupBy { categoriesById[it.categoryId] }
+        .mapValues { (_, list) -> list.sumOf { it.amountYen } }
+    val ranked = byCategory.filterKeys { it != null }.toList().sortedByDescending { it.second }
+    val rest = ranked.drop(top).sumOf { it.second } + (byCategory[null] ?: 0L)
+
+    val bars: List<Pair<Category?, Long>> = ranked.take(top) + listOfNotNull((null to rest).takeIf { rest > 0 })
+    val longest = bars.maxOfOrNull { it.second } ?: 0L
+
+    return bars.map { (category, amount) ->
+        CategoryShare(
+            category = category,
+            amountYen = amount,
+            percent = percentOf(amount, total),
+            barFraction = if (longest == 0L) 0f else amount.toFloat() / longest
+        )
+    }
+}
+
 /** [part] as a whole percent of [whole], rounded half away from zero. */
-private fun percentOf(part: Long, whole: Long): Int {
+internal fun percentOf(part: Long, whole: Long): Int {
+    if (whole == 0L) return 0
     val scaled = part * 200 / whole
     return ((scaled + if (scaled >= 0) 1 else -1) / 2).toInt()
 }
