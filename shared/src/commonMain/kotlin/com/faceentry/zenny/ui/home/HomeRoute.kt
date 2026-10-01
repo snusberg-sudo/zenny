@@ -1,0 +1,25 @@
+package com.faceentry.zenny.ui.home
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faceentry.zenny.LocalAppContainer
+
+@Composable
+fun HomeRoute(onAdd: () -> Unit, onOpen: (String) -> Unit, onSeeAllExpenses: () -> Unit) {
+    val container = LocalAppContainer.current
+    val viewModel: HomeViewModel = viewModel {
+        HomeViewModel(container.expenseRepository, container.categoryRepository, container.paymentMethodRepository)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    HomeScreen(
+        state = state,
+        onRefresh = viewModel::refresh,
+        onRetry = viewModel::retry,
+        onAdd = onAdd,
+        onOpen = onOpen,
+        onSeeAllExpenses = onSeeAllExpenses
+    )
+}

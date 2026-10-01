@@ -123,7 +123,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddExpense (add and edit), ExpenseList and ExpenseDetail ViewModels.
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddExpense (add and edit), ExpenseList, ExpenseDetail and Home ViewModels, plus the Home month summary (`summarizeMonth`).
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
@@ -180,4 +180,5 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 - **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
 - Expenses: create (`POST api/expenses`), list (`GET api/expenses`, the Expenses tab: grouped by day, client-side search, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddExpenseRoute(expenseId = …)`. The detail screen has no line items or receipt yet — the data model has neither. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
+- Home is computed client-side from the full expense list (`ui/home/MonthSummary.kt`): this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan, recurring and "See all" (Stats) links until those exist.
 - Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.

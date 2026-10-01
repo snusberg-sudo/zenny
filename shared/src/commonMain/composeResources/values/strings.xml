@@ -138,6 +138,23 @@
     <string name="expenses_empty_add">Add an expense</string>
     <string name="expenses_no_matches">Nothing matches “%1$s”</string>
 
+    <!-- Home -->
+    <string name="home_title">Zenny</string>
+    <string name="home_this_month">THIS MONTH</string>
+    <string name="home_change_vs">vs ¥%1$s same period last month</string>
+    <string name="home_change_down">Down %1$s</string>
+    <string name="home_change_up">Up %1$s</string>
+    <string name="home_daily_avg">DAILY AVG</string>
+    <string name="home_entries">ENTRIES</string>
+    <string name="home_top">TOP</string>
+    <string name="home_where_it_went">Where it went</string>
+    <string name="home_everything_else">Everything else</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_all_expenses">All expenses</string>
+    <string name="home_empty_title">Nothing logged yet</string>
+    <string name="home_empty_body">%1$s starts at ¥0. Add an expense and Zenny will keep the running total for you.</string>
+    <string name="home_empty_add">Add first expense</string>
+
     <!-- Expense detail -->
     <string name="expense_detail_payment">Payment method</string>
     <string name="expense_detail_date">Date</string>

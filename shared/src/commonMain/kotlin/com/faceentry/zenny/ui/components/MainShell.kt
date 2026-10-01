@@ -49,6 +49,7 @@ import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.expense.ExpenseListRoute
+import com.faceentry.zenny.ui.home.HomeRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.DrawableResource
@@ -98,7 +99,13 @@ fun MainShellPortal(
             transitionSpec = { ZennyMotion.fadeThrough() },
             popTransitionSpec = { ZennyMotion.fadeThrough() },
             entryProvider = entryProvider {
-                entry<Home> { PlaceholderScreen("Home") }
+                entry<Home> {
+                    HomeRoute(
+                        onAdd = onAddExpense,
+                        onOpen = { id -> rootBackStack.add(ExpenseDetail(id)) },
+                        onSeeAllExpenses = { tabs.apply { clear(); add(Expenses) } }
+                    )
+                }
                 entry<Expenses> {
                     ExpenseListRoute(
                         onAdd = onAddExpense,
