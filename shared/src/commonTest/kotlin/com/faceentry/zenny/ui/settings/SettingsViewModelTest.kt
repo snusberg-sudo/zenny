@@ -35,6 +35,13 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val categories = CategoryRepository(api)
         val paymentMethods = PaymentMethodRepository(api)
         val viewModel = SettingsViewModel(auth, categories, paymentMethods, settings)
+
+        /**
+         * Waits for both list loads. Every test ends with this (or an equivalent wait): a reply landing
+         * after the test has reset `Dispatchers.Main` fails whichever test runs next.
+         */
+        suspend fun settled(vm: SettingsViewModel = viewModel) =
+            vm.state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading }
     }
 
     private val twoCategories = listJson(categoryJson(1, "Food"), categoryJson(2, "Rent"))
@@ -45,6 +52,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val f = Fixture { json(twoCategories) }
 
         assertEquals(2, f.viewModel.state.awaitState { it.categoryCount != null }.categoryCount)
+        f.settled()
     }
 
     @Test
@@ -54,6 +62,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         // give the failed request time to finish, then check nothing was invented
         f.categories.refresh()
         assertNull(f.viewModel.state.value.categoryCount, "a wrong '0 categories' would be worse than no subtitle")
+        f.settled()
     }
 
     @Test
@@ -65,6 +74,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         f.categories.refresh()
 
         assertEquals(2, f.viewModel.state.awaitState { it.categoryCount == 2 }.categoryCount)
+        f.settled()
     }
 
     @Test
@@ -76,6 +86,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
 
         assertEquals(ZennyThemeMode.Dark, f.viewModel.state.value.themeMode)
         assertEquals(ZennyThemeMode.Dark, f.settings.themeMode.value)
+        f.settled()
     }
 
     @Test
@@ -86,6 +97,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         f.viewModel.signOut()
 
         assertNull(tokens.accessToken())
+        f.settled()
     }
 
     @Test
@@ -97,6 +109,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val state = f.viewModel.state.awaitState { it.paymentMethodNames != null }
 
         assertEquals(listOf("Cash", "Credit card"), state.paymentMethodNames)
+        f.settled()
     }
 
     @Test
@@ -107,6 +120,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
 
         f.paymentMethods.refresh()
         assertNull(f.viewModel.state.value.paymentMethodNames)
+        f.settled()
     }
 
     @Test
@@ -129,6 +143,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val state = f.viewModel.state.awaitState { !it.categoriesLoading }
 
         assertEquals(2, state.categoryCount, "never a frame with loading off and no count yet")
+        f.settled()
     }
 
     @Test
@@ -150,5 +165,7 @@ class SettingsViewModelTest : MainDispatcherTest() {
 
         assertFalse(vm.state.value.categoriesLoading)
         assertEquals(2, vm.state.value.categoryCount)
+        f.settled()
+        f.settled(vm)
     }
 }
