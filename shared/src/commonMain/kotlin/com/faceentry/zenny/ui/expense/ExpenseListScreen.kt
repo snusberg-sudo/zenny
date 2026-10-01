@@ -78,6 +78,7 @@ fun ExpenseListScreen(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onAdd: () -> Unit,
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = ZennyTheme.colors
@@ -117,7 +118,7 @@ fun ExpenseListScreen(
                     }
                     // One card per day holding its rows: days are short, so per-row items buy nothing.
                     items(state.groups, key = { it.date.toString() }) { group ->
-                        DayGroup(group, today)
+                        DayGroup(group, today, onOpen)
                     }
                     if (state.shownCount > 0) {
                         item(key = "footer") { Footer(state.shownCount, state.shownTotalYen) }
@@ -166,7 +167,7 @@ private fun SearchField(state: TextFieldState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DayGroup(group: ExpenseDayGroup, today: LocalDate) {
+private fun DayGroup(group: ExpenseDayGroup, today: LocalDate, onOpen: (String) -> Unit) {
     val colors = ZennyTheme.colors
     val captionStyle = TextStyle(fontSize = 12.5.sp, letterSpacing = 0.2.sp)
 
@@ -195,19 +196,22 @@ private fun DayGroup(group: ExpenseDayGroup, today: LocalDate) {
                 if (index > 0) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline))
                 }
-                ExpenseRowItem(row)
+                ExpenseRowItem(row, onClick = { onOpen(row.id) })
             }
         }
     }
 }
 
 @Composable
-private fun ExpenseRowItem(row: ExpenseRow) {
+private fun ExpenseRowItem(row: ExpenseRow, onClick: () -> Unit) {
     val colors = ZennyTheme.colors
     val category = row.category
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
@@ -405,17 +409,17 @@ private val previewState = ExpenseListUiState(
 @Preview
 @Composable
 private fun ExpenseListScreenPreview() = ZennyTheme {
-    ExpenseListScreen(previewState, TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+    ExpenseListScreen(previewState, TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun ExpenseListScreenEmptyPreview() = ZennyTheme {
-    ExpenseListScreen(ExpenseListUiState(), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+    ExpenseListScreen(ExpenseListUiState(), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun ExpenseListScreenLoadingPreview() = ZennyTheme {
-    ExpenseListScreen(ExpenseListUiState(loading = true), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {})
+    ExpenseListScreen(ExpenseListUiState(loading = true), TextFieldState(), LocalDate(2026, 9, 30), {}, {}, {}, {})
 }

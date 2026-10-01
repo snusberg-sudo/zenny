@@ -147,4 +147,67 @@ class ExpenseRepositoryTest {
         assertIs<ApiResult.Failure>(result)
         assertEquals(listOf("1"), repo.expenses.value.map { it.id })
     }
+
+    @Test
+    fun `update patches only the changed fields and replaces the cached expense`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) { request ->
+            if (request.method == HttpMethod.Patch) {
+                json("""{"data":${expenseJson(1, amount = "\"1500.00\"", merchant = "Lawson")}}""")
+            } else {
+                json(listJson(expenseJson(1, amount = "\"1320.00\"", merchant = "Lawson")))
+            }
+        })
+        repo.refresh()
+
+        val result = repo.update("1", 1500, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null)
+
+        assertIs<ApiResult.Success<*>>(result)
+        assertEquals(HttpMethod.Patch, recorded.last.method)
+        assertEquals("/api/expenses/1", recorded.last.url.encodedPath)
+        assertEquals("""{"amount":1500}""", recorded.last.bodyText())
+        assertEquals(1500L, repo.expenses.value.single().amountYen)
+    }
+
+    @Test
+    fun `an update that changes nothing sends nothing`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) { json(listJson(expenseJson(1, merchant = "Lawson"))) })
+        repo.refresh()
+
+        repo.update("1", 1320, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null)
+
+        assertEquals(1, recorded.count)
+    }
+
+    @Test
+    fun `delete removes the expense from the cache`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = ExpenseRepository(testApi(recorded = recorded) { request ->
+            if (request.method == HttpMethod.Delete) json("", HttpStatusCode.NoContent)
+            else json(listJson(expenseJson(2), expenseJson(1)))
+        })
+        repo.refresh()
+
+        val result = repo.delete("1")
+
+        assertIs<ApiResult.Success<*>>(result)
+        assertEquals(HttpMethod.Delete, recorded.last.method)
+        assertEquals("/api/expenses/1", recorded.last.url.encodedPath)
+        assertEquals(listOf("2"), repo.expenses.value.map { it.id })
+    }
+
+    @Test
+    fun `a failed delete keeps the expense`() = runTest {
+        val repo = ExpenseRepository(testApi { request ->
+            if (request.method == HttpMethod.Delete) json("{}", HttpStatusCode.Forbidden)
+            else json(listJson(expenseJson(1)))
+        })
+        repo.refresh()
+
+        val result = repo.delete("1")
+
+        assertEquals(403, ((result as ApiResult.Failure).error as ZennyError.Http).status)
+        assertEquals(listOf("1"), repo.expenses.value.map { it.id })
+    }
 }

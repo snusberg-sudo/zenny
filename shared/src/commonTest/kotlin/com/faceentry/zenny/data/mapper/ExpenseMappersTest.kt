@@ -1,6 +1,8 @@
 package com.faceentry.zenny.data.mapper
 
+import com.faceentry.zenny.data.domain.Expense
 import com.faceentry.zenny.data.remote.dto.ExpenseDto
+import com.faceentry.zenny.data.remote.dto.UpdateExpenseDto
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,5 +26,20 @@ class ExpenseMappersTest {
         assertEquals("3", expense.paymentMethodId)
         assertNull(expense.merchant)
         assertNull(expense.memo)
+    }
+
+    @Test
+    fun `an update carries only what changed and clears with an empty string`() {
+        val before = Expense("1", 1320, "2", "3", LocalDate(2026, 9, 7), merchant = "Lawson", memo = "Lunch")
+        val after = before.copy(amountYen = 1500, memo = null)
+
+        assertEquals(UpdateExpenseDto(amount = 1500, memo = ""), after.toUpdateDto(before))
+    }
+
+    @Test
+    fun `an unchanged expense makes an empty update`() {
+        val expense = Expense("1", 1320, "2", "3", LocalDate(2026, 9, 7), merchant = null, memo = null)
+
+        assertEquals(UpdateExpenseDto(), expense.toUpdateDto(expense))
     }
 }

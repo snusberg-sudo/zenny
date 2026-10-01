@@ -87,7 +87,9 @@ import zenny.shared.generated.resources.expense_merchant_placeholder
 import zenny.shared.generated.resources.expense_no_categories
 import zenny.shared.generated.resources.expense_no_payment_methods
 import zenny.shared.generated.resources.expense_payment_method
+import zenny.shared.generated.resources.expense_edit_title
 import zenny.shared.generated.resources.expense_save
+import zenny.shared.generated.resources.expense_save_changes
 import zenny.shared.generated.resources.expense_saving
 import zenny.shared.generated.resources.ic_check
 import zenny.shared.generated.resources.ic_close
@@ -122,7 +124,7 @@ fun AddExpenseScreen(
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-            Header(onClose)
+            Header(if (state.isEditing) Res.string.expense_edit_title else Res.string.expense_add_title, onClose)
 
             Column(
                 Modifier
@@ -191,7 +193,12 @@ fun AddExpenseScreen(
             }
 
             if (!state.keypadOpen) {
-                SaveBar(saving = state.saving, error = state.saveError, onSave = onSave)
+                SaveBar(
+                    label = if (state.isEditing) Res.string.expense_save_changes else Res.string.expense_save,
+                    saving = state.saving,
+                    error = state.saveError,
+                    onSave = onSave
+                )
             }
         }
 
@@ -214,7 +221,7 @@ fun AddExpenseScreen(
 }
 
 @Composable
-private fun Header(onClose: () -> Unit) {
+private fun Header(title: StringResource, onClose: () -> Unit) {
     val colors = ZennyTheme.colors
 
     Row(
@@ -237,7 +244,7 @@ private fun Header(onClose: () -> Unit) {
             )
         }
         Text(
-            text = stringResource(Res.string.expense_add_title),
+            text = stringResource(title),
             style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
             color = colors.onSurface
         )
@@ -498,7 +505,7 @@ private fun DateRow(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SaveBar(saving: Boolean, error: StringResource?, onSave: () -> Unit) {
+private fun SaveBar(label: StringResource, saving: Boolean, error: StringResource?, onSave: () -> Unit) {
     val colors = ZennyTheme.colors
 
     Column(
@@ -536,7 +543,7 @@ private fun SaveBar(saving: Boolean, error: StringResource?, onSave: () -> Unit)
                 modifier = Modifier.size(21.dp)
             )
             Text(
-                text = stringResource(if (saving) Res.string.expense_saving else Res.string.expense_save),
+                text = stringResource(if (saving) Res.string.expense_saving else label),
                 style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold),
                 color = colors.onPrimary
             )

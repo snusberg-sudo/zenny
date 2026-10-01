@@ -13,7 +13,7 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
 @Composable
-fun ExpenseListRoute(onAdd: () -> Unit) {
+fun ExpenseListRoute(onAdd: () -> Unit, onOpen: (String) -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: ExpenseListViewModel = viewModel {
         ExpenseListViewModel(container.expenseRepository, container.categoryRepository, container.paymentMethodRepository)
@@ -32,6 +32,7 @@ fun ExpenseListRoute(onAdd: () -> Unit) {
         today = today,
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
-        onAdd = onAdd
+        onAdd = onAdd,
+        onOpen = onOpen
     )
 }

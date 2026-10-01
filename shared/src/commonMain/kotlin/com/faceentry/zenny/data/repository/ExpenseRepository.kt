@@ -2,6 +2,7 @@ package com.faceentry.zenny.data.repository
 
 import com.faceentry.zenny.data.domain.Expense
 import com.faceentry.zenny.data.mapper.toDomain
+import com.faceentry.zenny.data.mapper.toUpdateDto
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyApi
 import com.faceentry.zenny.data.remote.dto.CreateExpenseDto
@@ -56,6 +57,39 @@ class ExpenseRepository(private val api: ZennyApi) {
             )
         ).map { dto ->
             dto.toDomain().also { created -> cache.update { (it + created).sortedWith(NewestFirst) } }
+        }
+
+    /** Sends only what changed; nothing at all if nothing did. */
+    suspend fun update(
+        id: String,
+        amountYen: Long,
+        categoryId: String,
+        paymentMethodId: String,
+        spentOn: LocalDate,
+        merchant: String?,
+        memo: String?
+    ): ApiResult<Unit> {
+        val before = cache.value.firstOrNull { it.id == id }
+            ?: return ApiResult.Success(Unit)
+        val after = before.copy(
+            amountYen = amountYen,
+            categoryId = categoryId,
+            paymentMethodId = paymentMethodId,
+            spentOn = spentOn,
+            merchant = merchant,
+            memo = memo
+        )
+        if (after == before) return ApiResult.Success(Unit)
+
+        return api.updateExpense(id, after.toUpdateDto(before)).map { dto ->
+            val updated = dto.toDomain()
+            cache.update { list -> list.map { if (it.id == id) updated else it }.sortedWith(NewestFirst) }
+        }
+    }
+
+    suspend fun delete(id: String): ApiResult<Unit> =
+        api.deleteExpense(id).map {
+            cache.update { list -> list.filterNot { it.id == id } }
         }
 
     private companion object {

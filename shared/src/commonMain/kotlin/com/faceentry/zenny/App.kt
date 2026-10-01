@@ -24,6 +24,8 @@ import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
 import com.faceentry.zenny.navigation.AddExpense
 import com.faceentry.zenny.navigation.Categories
+import com.faceentry.zenny.navigation.EditExpense
+import com.faceentry.zenny.navigation.ExpenseDetail
 import com.faceentry.zenny.navigation.MainShell
 import com.faceentry.zenny.navigation.PaymentMethods
 import com.faceentry.zenny.navigation.SignIn
@@ -31,6 +33,7 @@ import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.expense.AddExpenseRoute
+import com.faceentry.zenny.ui.expense.ExpenseDetailRoute
 import com.faceentry.zenny.ui.components.MainShellPortal
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -120,6 +123,22 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     NavDisplay.popTransitionSpec { ZennyMotion.pop() }
             ) {
                 AddExpenseRoute(onDone = { backStack.removeLastOrNull() })
+            }
+            entry<ExpenseDetail>(
+                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
+                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
+            ) { key ->
+                ExpenseDetailRoute(
+                    expenseId = key.id,
+                    onBack = { backStack.removeLastOrNull() },
+                    onEdit = { backStack.add(EditExpense(key.id)) }
+                )
+            }
+            entry<EditExpense>(
+                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
+                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
+            ) { key ->
+                AddExpenseRoute(onDone = { backStack.removeLastOrNull() }, expenseId = key.id)
             }
         }
     )

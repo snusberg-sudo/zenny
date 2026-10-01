@@ -1,10 +1,12 @@
 package com.faceentry.zenny.ui.expense
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.Expense
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.errorOrNull
@@ -25,6 +27,7 @@ import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.expense_err_amount
 import zenny.shared.generated.resources.expense_err_category
 import zenny.shared.generated.resources.expense_err_payment
+import zenny.shared.generated.resources.expense_not_found
 import kotlin.time.Clock
 
 /** A key on the amount keypad. */
@@ -36,6 +39,10 @@ sealed interface AmountKey {
 @Immutable
 data class AddExpenseUiState(
     val spentOn: LocalDate,
+    /** The expense being edited; `null` when adding a new one. */
+    val editingId: String? = null,
+    /** Editing only: the form holds the expense's values. Saving waits for this. */
+    val prefilled: Boolean = false,
     /** What was typed on the keypad, without leading zeros; empty means ¥0. */
     val amountDigits: String = "",
     val categories: List<Category> = emptyList(),
@@ -55,21 +62,29 @@ data class AddExpenseUiState(
     val saved: Boolean = false
 ) {
     val amountYen: Long get() = amountDigits.toLongOrNull() ?: 0L
+    val isEditing: Boolean get() = editingId != null
 }
 
 class AddExpenseViewModel(
     private val expenses: ExpenseRepository,
     private val categoryRepository: CategoryRepository,
     private val paymentMethodRepository: PaymentMethodRepository,
+    /** Set to edit that expense instead of adding one. */
+    private val editingId: String? = null,
     today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 ) : ViewModel() {
     val merchant = TextFieldState()
     val memo = TextFieldState()
 
-    private val _state = MutableStateFlow(AddExpenseUiState(spentOn = today()))
+    // An edit starts with the keypad down: the amount is already there, and usually not what changes.
+    private val _state = MutableStateFlow(
+        AddExpenseUiState(spentOn = today(), editingId = editingId, keypadOpen = editingId == null)
+    )
     val state: StateFlow<AddExpenseUiState> = _state.asStateFlow()
 
     init {
+        // Normally the expense is cached (we came from its detail screen), so the form opens filled in.
+        editingId?.let { id -> expenses.expenses.value.firstOrNull { it.id == id }?.let(::prefill) }
         viewModelScope.launch {
             categoryRepository.categories.collect { list -> _state.update { it.withCategories(list) } }
         }
@@ -105,6 +120,34 @@ class AddExpenseViewModel(
                     .copy(paymentMethodsLoading = false, loadError = it.loadError ?: error?.toMessage())
             }
         }
+        if (editingId != null && !_state.value.prefilled) {
+            viewModelScope.launch { loadEditTarget(editingId, force) }
+        }
+    }
+
+    /** Not cached, e.g. the app was restored on this screen: load the list and look again. */
+    private suspend fun loadEditTarget(id: String, force: Boolean) {
+        val error = expenses.refresh(force).errorOrNull()
+        val found = expenses.expenses.value.firstOrNull { it.id == id }
+        if (found != null) {
+            prefill(found)
+        } else {
+            _state.update { it.copy(loadError = it.loadError ?: error?.toMessage() ?: Res.string.expense_not_found) }
+        }
+    }
+
+    private fun prefill(expense: Expense) {
+        merchant.setTextAndPlaceCursorAtEnd(expense.merchant.orEmpty())
+        memo.setTextAndPlaceCursorAtEnd(expense.memo.orEmpty())
+        _state.update {
+            it.copy(
+                amountDigits = expense.amountYen.toString(),
+                categoryId = expense.categoryId,
+                paymentMethodId = expense.paymentMethodId,
+                spentOn = expense.spentOn,
+                prefilled = true
+            )
+        }
     }
 
     fun onKey(key: AmountKey) = _state.update { state ->
@@ -133,6 +176,7 @@ class AddExpenseViewModel(
     fun save() {
         val current = _state.value
         if (current.saving || current.saved) return
+        if (current.isEditing && !current.prefilled) return
 
         val categoryId = current.categoryId
         val paymentMethodId = current.paymentMethodId
@@ -149,15 +193,14 @@ class AddExpenseViewModel(
         }
 
         _state.update { it.copy(saving = true, saveError = null, keypadOpen = false) }
+        val merchantText = merchant.text.toString().trim().ifEmpty { null }
+        val memoText = memo.text.toString().trim().ifEmpty { null }
         viewModelScope.launch {
-            val result = expenses.create(
-                amountYen = current.amountYen,
-                categoryId = categoryId,
-                paymentMethodId = paymentMethodId,
-                spentOn = current.spentOn,
-                merchant = merchant.text.toString().trim().ifEmpty { null },
-                memo = memo.text.toString().trim().ifEmpty { null }
-            )
+            val result = if (editingId != null) {
+                expenses.update(editingId, current.amountYen, categoryId, paymentMethodId, current.spentOn, merchantText, memoText)
+            } else {
+                expenses.create(current.amountYen, categoryId, paymentMethodId, current.spentOn, merchantText, memoText)
+            }
             _state.update {
                 when (result) {
                     is ApiResult.Success -> it.copy(saving = false, saved = true)

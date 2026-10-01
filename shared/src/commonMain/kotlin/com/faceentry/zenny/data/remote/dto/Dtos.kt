@@ -122,3 +122,15 @@ data class CreateExpenseDto(
     val memo: String? = null
     // No currency: the column defaults to JPY, the only currency the app supports.
 )
+
+/** Only changed fields are sent. An empty [merchantName] or [memo] clears it; `null` leaves it alone. */
+@Serializable
+data class UpdateExpenseDto(
+    val amount: Long? = null,
+    @SerialName("category_id") val categoryId: String? = null,
+    @SerialName("payment_method_id") val paymentMethodId: String? = null,
+    /** Sent only, so the default ISO serializer will do. */
+    @SerialName("spent_on") val spentOn: LocalDate? = null,
+    @SerialName("merchant_name") val merchantName: String? = null,
+    val memo: String? = null
+)

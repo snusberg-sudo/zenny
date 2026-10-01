@@ -119,6 +119,9 @@
     <string name="expense_err_amount">Enter an amount</string>
     <string name="expense_err_category">Pick a category</string>
     <string name="expense_err_payment">Pick a payment method</string>
+    <string name="expense_edit_title">Edit expense</string>
+    <string name="expense_save_changes">Save changes</string>
+    <string name="expense_not_found">This expense no longer exists</string>
     <string name="keypad_done">Done</string>
     <string name="keypad_backspace">Delete digit</string>
     <string name="action_close">Close</string>
@@ -134,4 +137,18 @@
     <string name="expenses_empty_body">Once you log something it will appear here, grouped by day and searchable by merchant or memo.</string>
     <string name="expenses_empty_add">Add an expense</string>
     <string name="expenses_no_matches">Nothing matches “%1$s”</string>
+
+    <!-- Expense detail -->
+    <string name="expense_detail_payment">Payment method</string>
+    <string name="expense_detail_date">Date</string>
+    <string name="expense_detail_merchant">Merchant</string>
+    <string name="expense_detail_memo">Memo</string>
+    <string name="expense_detail_none">—</string>
+    <string name="expense_detail_unknown">Removed</string>
+    <string name="expense_detail_amount">¥%1$s</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="expense_delete_title">Delete this expense?</string>
+    <string name="expense_delete_body">It will be removed from your history and totals. This can’t be undone.</string>
+    <string name="expense_deleting">Deleting…</string>
 </resources>

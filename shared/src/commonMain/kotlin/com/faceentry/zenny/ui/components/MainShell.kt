@@ -40,6 +40,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.Categories
+import com.faceentry.zenny.navigation.ExpenseDetail
 import com.faceentry.zenny.navigation.Expenses
 import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.PaymentMethods
@@ -98,7 +99,13 @@ fun MainShellPortal(
             popTransitionSpec = { ZennyMotion.fadeThrough() },
             entryProvider = entryProvider {
                 entry<Home> { PlaceholderScreen("Home") }
-                entry<Expenses> { ExpenseListRoute(onAdd = onAddExpense) }
+                entry<Expenses> {
+                    ExpenseListRoute(
+                        onAdd = onAddExpense,
+                        // Detail covers the bottom bar, so it lives on the root stack.
+                        onOpen = { id -> rootBackStack.add(ExpenseDetail(id)) }
+                    )
+                }
                 entry<Stats> { PlaceholderScreen("Stats") }
                 entry<Settings> { SettingsRoute(
                     // These cover the bottom bar, so they live on the root stack, not the tab stack.

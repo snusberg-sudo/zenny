@@ -11,12 +11,14 @@ import com.faceentry.zenny.data.remote.dto.UpdatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
 import com.faceentry.zenny.data.remote.dto.SignInResponseDto
 import com.faceentry.zenny.data.remote.dto.UpdateCategoryDto
+import com.faceentry.zenny.data.remote.dto.UpdateExpenseDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.plugins.auth.AuthCircuitBreaker
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -110,5 +112,15 @@ class ZennyApi(private val client: HttpClient) {
 
     suspend fun createExpense(body: CreateExpenseDto): ApiResult<ExpenseDto> = safeCall {
         client.post("api/expenses") { setBody(body) }.body<DataEnvelope<ExpenseDto>>().data
+    }
+
+    suspend fun updateExpense(id: String, body: UpdateExpenseDto): ApiResult<ExpenseDto> = safeCall {
+        client.patch("api/expenses/$id") { setBody(body) }.body<DataEnvelope<ExpenseDto>>().data
+    }
+
+    /** Laravel answers a delete with 204 or a small body; either way there is nothing to read. */
+    suspend fun deleteExpense(id: String): ApiResult<Unit> = safeCall {
+        client.delete("api/expenses/$id")
+        Unit
     }
 }

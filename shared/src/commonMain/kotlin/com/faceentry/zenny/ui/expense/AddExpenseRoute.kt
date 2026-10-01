@@ -11,12 +11,17 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
-/** [onDone] leaves the screen, after a save or when closed. */
+/** [onDone] leaves the screen, after a save or when closed. With [expenseId] the form edits that expense. */
 @Composable
-fun AddExpenseRoute(onDone: () -> Unit) {
+fun AddExpenseRoute(onDone: () -> Unit, expenseId: String? = null) {
     val container = LocalAppContainer.current
     val viewModel: AddExpenseViewModel = viewModel {
-        AddExpenseViewModel(container.expenseRepository, container.categoryRepository, container.paymentMethodRepository)
+        AddExpenseViewModel(
+            container.expenseRepository,
+            container.categoryRepository,
+            container.paymentMethodRepository,
+            editingId = expenseId
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }

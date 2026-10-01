@@ -16,8 +16,9 @@ import kotlinx.serialization.modules.polymorphic
 @Serializable data object AddExpense : ZennyRoute
 @Serializable data object Categories : ZennyRoute
 @Serializable data object PaymentMethods : ZennyRoute
+@Serializable data class ExpenseDetail(val id: String) : ZennyRoute
+@Serializable data class EditExpense(val id: String) : ZennyRoute
 //@Serializable data object ScanReceipt : ZennyRoute
-//@Serializable data class ExpenseDetail(val id: String) : ZennyRoute
 
 val ZennyNavConfig = SavedStateConfiguration {
     serializersModule = SerializersModule {
@@ -31,6 +32,8 @@ val ZennyNavConfig = SavedStateConfiguration {
             subclass(AddExpense::class, AddExpense.serializer())
             subclass(Categories::class, Categories.serializer())
             subclass(PaymentMethods::class, PaymentMethods.serializer())
+            subclass(ExpenseDetail::class, ExpenseDetail.serializer())
+            subclass(EditExpense::class, EditExpense.serializer())
         }
     }
 }

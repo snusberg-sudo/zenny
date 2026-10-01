@@ -103,12 +103,12 @@ Compose Resources, not Android `res/`. Files go in
 
 Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `ScanReceipt`, `ExpenseDetail`, `Categories`, `PaymentMethods`.
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `EditExpense(id)`, `ExpenseDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`.
 - **Tabs** (`MainShell.kt`): `Home`, `Expenses`, `Stats`, `Settings`.
 
 **Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
 everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
-(Categories, PaymentMethods) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
+(Categories, PaymentMethods, AddExpense, ExpenseDetail, EditExpense) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
 from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
 `adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
 
@@ -123,7 +123,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddExpense and ExpenseList ViewModels.
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddExpense (add and edit), ExpenseList and ExpenseDetail ViewModels.
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
@@ -178,6 +178,6 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 ## Unsettled
 
 - **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
-- Expenses: creating (`POST api/expenses`) and listing (`GET api/expenses`, the Expenses tab: grouped by day, client-side search, pull-to-refresh) are wired; no detail/edit/delete yet. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
+- Expenses: create (`POST api/expenses`), list (`GET api/expenses`, the Expenses tab: grouped by day, client-side search, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddExpenseRoute(expenseId = …)`. The detail screen has no line items or receipt yet — the data model has neither. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
 - Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.
