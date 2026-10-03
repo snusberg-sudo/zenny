@@ -2,7 +2,8 @@
     <!-- How dates are written in this language; see ui/components/Dates.kt. -->
     <string name="date_style">ja</string>
     <string name="login_greetings">おかえりなさい</string>
-    <string name="login_desc_message">Zennyにサインインして、1円単位で家計を記録しましょう。</string>
+    <!-- Broken after 、 by hand: left to wrap, it split before the small ょ (禁則). Each half fits a 320pt iPhone SE. -->
+    <string name="login_desc_message">Zennyにサインインして、\n1円単位で家計を記録しましょう。</string>
     <string name="email_label">メールアドレス</string>
     <string name="password_label">パスワード</string>
     <string name="email_placeholder">you@example.com</string>
