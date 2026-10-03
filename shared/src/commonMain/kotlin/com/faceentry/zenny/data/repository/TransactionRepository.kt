@@ -1,8 +1,10 @@
 package com.faceentry.zenny.data.repository
 
 import com.faceentry.zenny.data.domain.Transaction
+import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.mapper.toDomain
+import com.faceentry.zenny.data.mapper.toSendDto
 import com.faceentry.zenny.data.mapper.toUpdateDto
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyApi
@@ -46,7 +48,8 @@ class TransactionRepository(private val api: ZennyApi) {
         paymentMethodId: String,
         occurredOn: LocalDate,
         counterparty: String?,
-        memo: String?
+        memo: String?,
+        items: List<TransactionItem> = emptyList()
     ): ApiResult<Transaction> =
         api.createExpense(
             CreateExpenseDto(
@@ -56,7 +59,8 @@ class TransactionRepository(private val api: ZennyApi) {
                 paymentMethodId = paymentMethodId,
                 spentOn = occurredOn,
                 merchantName = counterparty,
-                memo = memo
+                memo = memo,
+                items = items.takeIf { it.isNotEmpty() }?.toSendDto()
             )
         ).map { dto ->
             dto.toDomain().also { created -> cache.update { (it + created).sortedWith(NewestFirst) } }
@@ -70,7 +74,9 @@ class TransactionRepository(private val api: ZennyApi) {
         paymentMethodId: String,
         occurredOn: LocalDate,
         counterparty: String?,
-        memo: String?
+        memo: String?,
+        /** The whole list; no default, so a caller can't drop the items by leaving it out. */
+        items: List<TransactionItem>
     ): ApiResult<Unit> {
         val before = cache.value.firstOrNull { it.id == id }
             ?: return ApiResult.Success(Unit)
@@ -80,7 +86,8 @@ class TransactionRepository(private val api: ZennyApi) {
             paymentMethodId = paymentMethodId,
             occurredOn = occurredOn,
             counterparty = counterparty,
-            memo = memo
+            memo = memo,
+            items = items
         )
         if (after == before) return ApiResult.Success(Unit)
 

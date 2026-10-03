@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.faceentry.zenny.LocalAppContainer
+import com.faceentry.zenny.ui.scan.rememberReceiptScanner
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -25,6 +26,7 @@ fun AddTransactionRoute(onDone: () -> Unit, transactionId: String? = null) {
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    val scanner = rememberReceiptScanner(onReading = viewModel::onScanReading, onResult = viewModel::onScanResult)
 
     LaunchedEffect(state.saved) {
         if (state.saved) {
@@ -38,6 +40,7 @@ fun AddTransactionRoute(onDone: () -> Unit, transactionId: String? = null) {
         today = today,
         counterparty = viewModel.counterparty,
         memo = viewModel.memo,
+        items = viewModel.items,
         onClose = onDone,
         onOpenKeypad = viewModel::openKeypad,
         onCloseKeypad = viewModel::closeKeypad,
@@ -46,6 +49,10 @@ fun AddTransactionRoute(onDone: () -> Unit, transactionId: String? = null) {
         onSelectCategory = viewModel::selectCategory,
         onSelectPaymentMethod = viewModel::selectPaymentMethod,
         onOpenDatePicker = viewModel::openDatePicker,
+        onAddItem = viewModel::addItem,
+        onRemoveItem = viewModel::removeItem,
+        onScan = scanner::scan,
+        onDismissScanNote = viewModel::dismissScanNote,
         onRetry = viewModel::retry,
         onSave = viewModel::save
     )

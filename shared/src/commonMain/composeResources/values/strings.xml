@@ -236,4 +236,35 @@
     <string name="transaction_detail_from">From</string>
     <string name="categories_kind_expense">Expense</string>
     <string name="categories_kind_income">Income</string>
+
+    <!-- Line items -->
+    <string name="items_title">Items</string>
+    <string name="items_add">Add</string>
+    <string name="items_add_description">Add item</string>
+    <string name="items_name_placeholder">Item name</string>
+    <string name="items_price_placeholder">Price</string>
+    <string name="items_quantity_placeholder">Qty</string>
+    <string name="items_name_label">Item %1$d name</string>
+    <string name="items_price_label">Item %1$d price in yen</string>
+    <string name="items_quantity_label">Item %1$d quantity</string>
+    <string name="items_remove">Remove item %1$d</string>
+    <string name="items_subtotal">Items subtotal</string>
+    <string name="items_unitemized">Not itemised</string>
+    <string name="items_note">Items can be partial — the amount above stays authoritative.</string>
+    <string name="items_err_name">Name each item, or remove it</string>
+    <string name="items_err_price">Give each item a price</string>
+    <string name="items_err_quantity">Quantities must be more than 0</string>
+    <string name="items_err_over">Items add up to more than the amount</string>
+    <string name="items_detail_title">Line items</string>
+    <string name="items_detail_covered">¥%1$s of ¥%2$s</string>
+    <string name="items_unit_times">¥%1$s × %2$s</string>
+
+    <!-- Receipt scan -->
+    <string name="scan_action">Scan receipt</string>
+    <string name="scan_reading">Reading the receipt…</string>
+    <string name="scan_note_filled">Filled in from your receipt. Check the amount, date and items before saving.</string>
+    <string name="scan_note_no_total">Couldn’t find the total on that receipt. Enter the amount above.</string>
+    <string name="scan_note_nothing">Couldn’t read any text. Try again in better light, or type it in.</string>
+    <string name="scan_note_failed">The scanner couldn’t start. Type it in instead.</string>
+    <string name="scan_note_dismiss">Dismiss</string>
 </resources>

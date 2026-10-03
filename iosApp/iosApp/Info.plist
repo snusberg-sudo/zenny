@@ -4,6 +4,8 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Zenny uses the camera to scan receipts. The photo is read on your phone and isn’t kept.</string>
 	<key>ZennyBaseUrl</key>
 	<string>$(ZENNY_BASE_URL)</string>
 </dict>

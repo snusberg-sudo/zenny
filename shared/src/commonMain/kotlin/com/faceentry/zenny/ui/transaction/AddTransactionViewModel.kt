@@ -2,6 +2,8 @@ package com.faceentry.zenny.ui.transaction
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +11,7 @@ import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.Transaction
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.data.domain.PaymentType
+import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.errorOrNull
@@ -21,6 +24,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.faceentry.zenny.data.receipt.ScannedReceipt
+import com.faceentry.zenny.data.receipt.assembleLines
+import com.faceentry.zenny.data.receipt.parseReceipt
+import com.faceentry.zenny.ui.scan.ScanResult
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -29,6 +36,7 @@ import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.expense_err_amount
 import zenny.shared.generated.resources.expense_err_category
 import zenny.shared.generated.resources.expense_err_payment
+import zenny.shared.generated.resources.items_err_over
 import zenny.shared.generated.resources.transaction_not_found
 import kotlin.time.Clock
 
@@ -64,7 +72,11 @@ data class AddTransactionUiState(
     val saving: Boolean = false,
     val saveError: StringResource? = null,
     /** One-shot: the route navigates away and calls [AddTransactionViewModel.onSavedHandled]. */
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    /** A scanned page is being read. */
+    val scanning: Boolean = false,
+    /** What the last scan did, shown above the form until the next one. */
+    val scanNote: ScanNote? = null
 ) {
     val amountYen: Long get() = amountDigits.toLongOrNull() ?: 0L
     val isEditing: Boolean get() = editingId != null
@@ -77,10 +89,14 @@ class AddTransactionViewModel(
     private val paymentMethodRepository: PaymentMethodRepository,
     /** Set to edit that transaction instead of adding one. */
     private val editingId: String? = null,
-    today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 ) : ViewModel() {
     val counterparty = TextFieldState()
     val memo = TextFieldState()
+
+    /** The Items card's rows, in order; expenses only. Blank rows are dropped on save. */
+    val items: SnapshotStateList<ItemFields> = mutableStateListOf()
+    private var nextItemKey = 0L
 
     // An edit starts with the keypad down: the amount is already there, and usually not what changes.
     private val _state = MutableStateFlow(
@@ -145,6 +161,8 @@ class AddTransactionViewModel(
     private fun prefill(transaction: Transaction) {
         counterparty.setTextAndPlaceCursorAtEnd(transaction.counterparty.orEmpty())
         memo.setTextAndPlaceCursorAtEnd(transaction.memo.orEmpty())
+        items.clear()
+        transaction.items.forEach { items += ItemFields.from(nextItemKey++, it) }
         _state.update {
             it.copy(
                 amountDigits = transaction.amountYen.toString(),
@@ -199,11 +217,12 @@ class AddTransactionViewModel(
 
         val categoryId = current.categoryId
         val paymentMethodId = current.paymentMethodId
+        val (itemList, itemError) = readItems(current.type, current.amountYen)
         val error = when {
             current.amountYen <= 0 -> Res.string.expense_err_amount
             categoryId == null -> Res.string.expense_err_category
             paymentMethodId == null -> Res.string.expense_err_payment
-            else -> null
+            else -> itemError
         }
         if (error != null || categoryId == null || paymentMethodId == null) {
             // A missing amount reopens the keypad, which is where it gets fixed.
@@ -216,9 +235,9 @@ class AddTransactionViewModel(
         val memoText = memo.text.toString().trim().ifEmpty { null }
         viewModelScope.launch {
             val result = if (editingId != null) {
-                transactions.update(editingId, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText)
+                transactions.update(editingId, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText, itemList)
             } else {
-                transactions.create(current.type, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText)
+                transactions.create(current.type, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText, itemList)
             }
             _state.update {
                 when (result) {
@@ -228,6 +247,70 @@ class AddTransactionViewModel(
             }
         }
     }
+
+    fun addItem() {
+        items += ItemFields(nextItemKey++)
+        _state.update { it.copy(keypadOpen = false, saveError = null) }
+    }
+
+    fun removeItem(key: Long) {
+        items.removeAll { it.key == key }
+        _state.update { it.copy(saveError = null) }
+    }
+
+    /** The items to save, or the first reason they can't be. Income never has any. */
+    private fun readItems(type: TransactionType, amountYen: Long): Pair<List<TransactionItem>, StringResource?> {
+        if (type == TransactionType.Income) return emptyList<TransactionItem>() to null
+        val read = items.filterNot { it.isBlank }.map { it.toItem() }
+        read.filterIsInstance<ItemResult.Invalid>().firstOrNull()?.let { return emptyList<TransactionItem>() to it.error }
+        val valid = read.map { (it as ItemResult.Valid).item }
+        // The amount is what was paid; items may cover part of it, but not more than all of it.
+        if (valid.sumOf { it.lineTotalYen } > amountYen) return emptyList<TransactionItem>() to Res.string.items_err_over
+        return valid to null
+    }
+
+    fun onScanReading() = _state.update { it.copy(scanning = true, keypadOpen = false) }
+
+    fun onScanResult(result: ScanResult) {
+        when (result) {
+            ScanResult.Cancelled -> _state.update { it.copy(scanning = false) }
+            ScanResult.Failed -> _state.update { it.copy(scanning = false, scanNote = ScanNote.Failed) }
+            is ScanResult.Read -> applyScan(parseReceipt(assembleLines(result.fragments), today()))
+        }
+    }
+
+    /** Fills in what the receipt gave and keeps the rest; a receipt is always an expense. */
+    private fun applyScan(receipt: ScannedReceipt) {
+        if (receipt.isEmpty) {
+            _state.update { it.copy(scanning = false, scanNote = ScanNote.NothingRead) }
+            return
+        }
+        receipt.merchant?.let { counterparty.setTextAndPlaceCursorAtEnd(it) }
+        if (receipt.items.isNotEmpty()) {
+            items.clear()
+            receipt.items.forEach { items += ItemFields.from(nextItemKey++, it) }
+        }
+        val total = receipt.totalYen?.toString()?.takeIf { it.length <= MAX_DIGITS }
+        _state.update {
+            val switched = if (it.isIncome && !it.isEditing) {
+                it.copy(type = TransactionType.Expense, categoryId = null, paymentMethodId = null)
+                    .withCategories(categoryRepository.categories.value)
+                    .withPaymentMethods(paymentMethodRepository.paymentMethods.value)
+            } else {
+                it
+            }
+            switched.copy(
+                amountDigits = total ?: it.amountDigits,
+                occurredOn = receipt.date ?: it.occurredOn,
+                keypadOpen = false,
+                scanning = false,
+                saveError = null,
+                scanNote = if (total == null) ScanNote.NoTotal else ScanNote.Filled
+            )
+        }
+    }
+
+    fun dismissScanNote() = _state.update { it.copy(scanNote = null) }
 
     fun onSavedHandled() = _state.update { it.copy(saved = false) }
 

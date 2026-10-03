@@ -19,6 +19,8 @@ kotlinxSerialization = "1.11.0"
 ktor = "3.5.2"
 kotlinxCoroutines = "1.11.0"
 kotlinxDatetime = "0.8.0"
+mlkit-textRecognitionJapanese = "16.0.1"
+mlkit-documentScanner = "16.0.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -51,6 +53,8 @@ ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "kto
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
+mlkit-textRecognitionJapanese = { module = "com.google.mlkit:text-recognition-japanese", version.ref = "mlkit-textRecognitionJapanese" }
+mlkit-documentScanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkit-documentScanner" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 
 [plugins]

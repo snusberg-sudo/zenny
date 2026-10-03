@@ -95,8 +95,11 @@ fun expenseJson(
     occurredOn: String = "2026-09-30",
     counterparty: String? = null,
     memo: String? = null,
-    type: String? = null
+    type: String? = null,
+    /** Raw JSON for the nested `items` array, e.g. `[{"name":"Milk","unit_price":"218.00","quantity":"2.000"}]`. */
+    items: String? = null
 ) = """{"id":$id,""" + (if (type != null) """"type":"$type",""" else "") + """"amount":$amount,"category_id":$categoryId,"payment_method_id":$paymentMethodId,""" +
     """"spent_on":"$occurredOn"""" +
     (if (counterparty != null) ""","merchant_name":"$counterparty"""" else "") +
-    (if (memo != null) ""","memo":"$memo"""" else "") + "}"
+    (if (memo != null) ""","memo":"$memo"""" else "") +
+    (if (items != null) ""","items":$items""" else "") + "}"

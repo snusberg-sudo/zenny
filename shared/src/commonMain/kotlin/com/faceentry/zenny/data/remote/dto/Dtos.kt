@@ -112,7 +112,32 @@ data class ExpenseDto(
     @Serializable(with = LenientLocalDateSerializer::class)
     @SerialName("spent_on") val spentOn: LocalDate,
     @SerialName("merchant_name") val merchantName: String? = null,
-    val memo: String? = null
+    val memo: String? = null,
+    /** Assumed nested in the expense (`transaction_items` rows); absent means none. */
+    val items: List<ExpenseItemDto>? = null
+)
+
+/** Prices may come back as `decimal` strings like the amount; quantity is a `decimal` too. */
+@Serializable
+data class ExpenseItemDto(
+    val name: String,
+    @SerialName("unit_price") val unitPrice: String,
+    val quantity: String = "1",
+    @SerialName("tax_rate") val taxRate: Int? = null,
+    @SerialName("sort_order") val sortOrder: Int = 0
+)
+
+/** Sent whole: the server replaces an expense's items with this list. */
+@Serializable
+data class SendExpenseItemDto(
+    val name: String,
+    /** Whole yen. */
+    @SerialName("unit_price") val unitPrice: Long,
+    val quantity: Double,
+    /** `unit_price * quantity`, rounded; the ERD stores it. */
+    @SerialName("line_total") val lineTotal: Long,
+    @SerialName("tax_rate") val taxRate: Int? = null,
+    @SerialName("sort_order") val sortOrder: Int
 )
 
 @Serializable
@@ -125,7 +150,9 @@ data class CreateExpenseDto(
     @Serializable(with = LenientLocalDateSerializer::class)
     @SerialName("spent_on") val spentOn: LocalDate,
     @SerialName("merchant_name") val merchantName: String? = null,
-    val memo: String? = null
+    val memo: String? = null,
+    /** Left out when there are none. */
+    val items: List<SendExpenseItemDto>? = null
     // No currency: the column defaults to JPY, the only currency the app supports.
 )
 
@@ -141,5 +168,7 @@ data class UpdateExpenseDto(
     /** Sent only, so the default ISO serializer will do. */
     @SerialName("spent_on") val spentOn: LocalDate? = null,
     @SerialName("merchant_name") val merchantName: String? = null,
-    val memo: String? = null
+    val memo: String? = null,
+    /** The whole list when it changed (`[]` removes them all); `null` leaves them alone. */
+    val items: List<SendExpenseItemDto>? = null
 )
