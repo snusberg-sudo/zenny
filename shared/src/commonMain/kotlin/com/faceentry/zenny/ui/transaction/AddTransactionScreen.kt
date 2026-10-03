@@ -59,6 +59,8 @@ import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.SegmentedControl
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.SheetTextField
 import com.faceentry.zenny.ui.components.transactionTypeSegments
 import com.faceentry.zenny.ui.components.groupedDigits
@@ -68,7 +70,6 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -726,6 +727,6 @@ private fun SaveBar(label: StringResource, saving: Boolean, error: StringResourc
 
 @Composable
 private fun formatDate(date: LocalDate, today: LocalDate): String {
-    val formatted = date.format(FullDateFormat)
+    val formatted = date.fullDate(dateStyle())
     return if (date == today) stringResource(Res.string.expense_date_today, formatted) else formatted
 }

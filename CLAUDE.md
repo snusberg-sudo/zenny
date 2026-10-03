@@ -76,7 +76,7 @@ prototype (14.5sp, 10.5sp captions) may stay inline; anything reused becomes a t
 
 **Typography and fonts.** Read `MaterialTheme.typography` (built once in `ZennyTheme`); never call
 `ZennyTypography.build()` in a screen. Only Manrope ships — Japanese glyphs fall back to the platform
-CJK font (checked on Android; not yet on iOS).
+CJK font (checked on Android and the iOS simulator).
 
 **Accessibility.** Tappable non-text things get a `contentDescription` (string resource) and a
 `Role` (`clickable(role = Role.Button)`, `selectable(role = Role.RadioButton)`, tabs `Role.Tab`).
@@ -98,6 +98,20 @@ Compose Resources, not Android `res/`. Files go in
 - Tab icons need outlined + filled pairs (`ic_home`, `ic_home_filled`) — static exports can't animate the `FILL` axis.
 - Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it.
 - `androidApp/res/` holds only what the OS reads before Kotlin runs: launcher icon, `app_name`, and the window theme/background.
+
+## Languages
+
+English (`values/`) and Japanese (`values-ja/`). The UI follows the phone's language, or the per-app language
+in system settings: Android 13+ reads `androidApp/res/xml/locales_config.xml`, iOS reads `CFBundleLocalizations`
+in `Info.plist` (and only runs in a language the bundle declares). Add every new string to **both** files.
+
+- Dates go through `ui/components/Dates.kt` (`fullDate`, `dayHeading`, `monthDay`, `monthYear`…) with `dateStyle()`,
+  never a `LocalDate.Format` in a screen: Japanese isn't translated month names but a different shape, 2026年9月30日(水).
+  `dateStyle()` reads the `date_style` string, so dates always match the language the strings resolved to.
+- Plurals are `_one`/`_many` pairs; Japanese has no plural, so both read the same there.
+- iOS strings the OS shows (the camera permission prompt) live in `iosApp/iosApp/<lang>.lproj/InfoPlist.strings`.
+- The Japanese copy hasn't had a native speaker's review yet.
+- Category names are data from the backend, so they stay in whatever language they were created in.
 
 ## Navigation
 

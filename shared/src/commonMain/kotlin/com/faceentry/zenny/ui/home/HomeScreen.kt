@@ -51,16 +51,15 @@ import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.monthDay
+import com.faceentry.zenny.ui.components.monthName
 import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.transaction.TransactionRow
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.payment.label
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
@@ -88,14 +87,7 @@ import zenny.shared.generated.resources.ic_savings_filled
 import zenny.shared.generated.resources.ic_trending_down
 import zenny.shared.generated.resources.ic_trending_up
 
-/** "Sep 8", beside each recent transaction. */
-private val ShortDayFormat = LocalDate.Format {
-    monthName(MonthNames.ENGLISH_ABBREVIATED)
-    char(' ')
-    day(padding = Padding.NONE)
-}
 
-private val MonthNameFormat = LocalDate.Format { monthName(MonthNames.ENGLISH_FULL) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -483,7 +475,7 @@ private fun RecentRow(item: RecentTransaction, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = item.occurredOn.format(ShortDayFormat),
+                text = item.occurredOn.monthDay(dateStyle()),
                 style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.onSurfaceMuted
             )
@@ -539,7 +531,7 @@ private fun Welcome(today: LocalDate, onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(9.dp))
         Text(
-            text = stringResource(Res.string.home_empty_body, today.format(MonthNameFormat)),
+            text = stringResource(Res.string.home_empty_body, today.monthName(dateStyle())),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center

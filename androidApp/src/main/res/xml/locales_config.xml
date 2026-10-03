@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The languages the shared UI is translated into (composeResources/values*). Android 13+ lists them under
+     Settings > Apps > Zenny > Language, so the app can run in Japanese on an English phone or the reverse. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="ja" />
+</locale-config>

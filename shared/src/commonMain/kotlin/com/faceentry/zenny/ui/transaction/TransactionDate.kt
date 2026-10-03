@@ -14,41 +14,12 @@ import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.format
-import kotlinx.datetime.format.DayOfWeekNames
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.action_cancel
 import zenny.shared.generated.resources.action_ok
 import kotlin.time.Instant
-
-/** "Wed, Sep 30, 2026", as in the prototype. */
-internal val FullDateFormat = LocalDate.Format {
-    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED)
-    chars(", ")
-    monthName(MonthNames.ENGLISH_ABBREVIATED)
-    char(' ')
-    day(padding = Padding.NONE)
-    chars(", ")
-    year()
-}
-
-/** "Fri, Sep 4": a day heading in the transaction list. */
-private val DayFormat = LocalDate.Format {
-    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED)
-    chars(", ")
-    monthName(MonthNames.ENGLISH_ABBREVIATED)
-    char(' ')
-    day(padding = Padding.NONE)
-}
-
-/** The list heading for [date]; the year is added only when it isn't [today]'s. */
-fun transactionDayLabel(date: LocalDate, today: LocalDate): String =
-    if (date.year == today.year) date.format(DayFormat) else date.format(FullDateFormat)
 
 // The Material date picker works in UTC midnight millis, independent of the device's zone.
 internal fun LocalDate.toPickerMillis(): Long = atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
