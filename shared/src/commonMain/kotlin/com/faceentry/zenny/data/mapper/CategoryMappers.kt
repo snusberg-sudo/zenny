@@ -1,6 +1,7 @@
 package com.faceentry.zenny.data.mapper
 
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.dto.CategoryDto
 import com.faceentry.zenny.data.remote.dto.CreateCategoryDto
 import com.faceentry.zenny.data.remote.dto.UpdateCategoryDto
@@ -10,6 +11,7 @@ private const val FALLBACK_ICON = "shopping_basket"
 
 fun CategoryDto.toDomain(): Category = Category(
     id = id,
+    type = TransactionType.fromWire(type),
     name = name,
     colorArgb = color.hexToArgb(),
     iconName = icon ?: FALLBACK_ICON,
@@ -21,6 +23,7 @@ fun List<CategoryDto>.toDomain(): List<Category> =
     map { it.toDomain() }.sortedBy { it.sortOrder }
 
 fun Category.toCreateDto(): CreateCategoryDto = CreateCategoryDto(
+    type = type.wire,
     name = name,
     color = colorArgb.argbToHex(),
     icon = iconName

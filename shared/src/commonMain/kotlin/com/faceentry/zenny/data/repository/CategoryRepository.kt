@@ -1,6 +1,7 @@
 package com.faceentry.zenny.data.repository
 
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.mapper.argbToHex
 import com.faceentry.zenny.data.mapper.toDomain
 import com.faceentry.zenny.data.mapper.toUpdateDto
@@ -36,13 +37,15 @@ class CategoryRepository(private val api: ZennyApi) {
         loaded = false
     }
 
-    suspend fun create(name: String, colorArgb: Long, iconName: String): ApiResult<Category> =
+    /** Goes last among its [type]'s categories. */
+    suspend fun create(type: TransactionType, name: String, colorArgb: Long, iconName: String): ApiResult<Category> =
         api.createCategory(
             CreateCategoryDto(
+                type = type.wire,
                 name = name,
                 color = colorArgb.argbToHex(),
                 icon = iconName,
-                sortOrder = (cache.value.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                sortOrder = (cache.value.filter { it.type == type }.maxOfOrNull { it.sortOrder } ?: -1) + 1
             )
         ).map { dto ->
             dto.toDomain().also { created -> cache.update { it + created } }

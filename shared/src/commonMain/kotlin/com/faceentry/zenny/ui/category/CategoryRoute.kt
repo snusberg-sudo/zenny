@@ -22,6 +22,7 @@ fun CategoryRoute(onBack: () -> Unit) {
     CategoryScreen(
         state = state,
         onBack = onBack,
+        onSelectType = viewModel::selectType,
         onAdd = viewModel::startNew,
         onEdit = viewModel::startEdit,
         onRetry = viewModel::retry

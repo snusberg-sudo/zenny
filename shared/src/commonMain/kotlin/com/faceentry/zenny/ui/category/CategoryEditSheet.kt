@@ -156,7 +156,7 @@ fun CategoryEditSheet(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                CategoryIconOptions.forEach { iconName ->
+                categoryIconOptions(draft.type).forEach { iconName ->
                     val selected = iconName == draft.iconName
                     Box(
                         modifier = Modifier

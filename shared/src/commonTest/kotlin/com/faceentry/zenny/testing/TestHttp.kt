@@ -55,9 +55,16 @@ fun MockRequestHandleScope.json(
     headers = headersOf(HttpHeaders.ContentType, "application/json")
 )
 
-/** A category as the Laravel backend returns it: integer id, no `is_default`. */
-fun categoryJson(id: Int, name: String, color: String = "#E4572E", icon: String = "restaurant", sortOrder: Int = id) =
-    """{"id":$id,"name":"$name","color":"$color","icon":"$icon","sort_order":$sortOrder}"""
+/** A category as the Laravel backend returns it: integer id, no `is_default`; no `type` unless given. */
+fun categoryJson(
+    id: Int,
+    name: String,
+    color: String = "#E4572E",
+    icon: String = "restaurant",
+    sortOrder: Int = id,
+    type: String? = null
+) = """{"id":$id,""" + (if (type != null) """"type":"$type",""" else "") +
+    """"name":"$name","color":"$color","icon":"$icon","sort_order":$sortOrder}"""
 
 fun listJson(vararg categories: String) = """{"data":[${categories.joinToString(",")}]}"""
 
@@ -76,16 +83,20 @@ fun paymentMethodJson(
     (if (note != null) """"note":"$note",""" else "") +
     """"is_default":$isDefault,"is_active":$isActive}"""
 
-/** An expense as Laravel would send it: integer ids, `decimal(12,2)` amount as a string. */
+/**
+ * A transaction as Laravel would send it from `api/expenses`: integer ids, `decimal(12,2)` amount as a
+ * string, and no `type` unless given (a backend that only knows expenses).
+ */
 fun expenseJson(
     id: Int,
     amount: String = "\"1320.00\"",
     categoryId: Int = 1,
     paymentMethodId: Int = 1,
-    spentOn: String = "2026-09-30",
-    merchant: String? = null,
-    memo: String? = null
-) = """{"id":$id,"amount":$amount,"category_id":$categoryId,"payment_method_id":$paymentMethodId,""" +
-    """"spent_on":"$spentOn"""" +
-    (if (merchant != null) ""","merchant_name":"$merchant"""" else "") +
+    occurredOn: String = "2026-09-30",
+    counterparty: String? = null,
+    memo: String? = null,
+    type: String? = null
+) = """{"id":$id,""" + (if (type != null) """"type":"$type",""" else "") + """"amount":$amount,"category_id":$categoryId,"payment_method_id":$paymentMethodId,""" +
+    """"spent_on":"$occurredOn"""" +
+    (if (counterparty != null) ""","merchant_name":"$counterparty"""" else "") +
     (if (memo != null) ""","memo":"$memo"""" else "") + "}"

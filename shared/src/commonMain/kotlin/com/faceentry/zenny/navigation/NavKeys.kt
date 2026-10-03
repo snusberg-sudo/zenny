@@ -10,14 +10,14 @@ import kotlinx.serialization.modules.polymorphic
 @Serializable data object SignIn : ZennyRoute
 @Serializable data object MainShell : ZennyRoute
 @Serializable data object Home : ZennyRoute
-@Serializable data object Expenses : ZennyRoute
+@Serializable data object Transactions : ZennyRoute
 @Serializable data object Stats : ZennyRoute
 @Serializable data object  Settings : ZennyRoute
-@Serializable data object AddExpense : ZennyRoute
+@Serializable data object AddTransaction : ZennyRoute
 @Serializable data object Categories : ZennyRoute
 @Serializable data object PaymentMethods : ZennyRoute
-@Serializable data class ExpenseDetail(val id: String) : ZennyRoute
-@Serializable data class EditExpense(val id: String) : ZennyRoute
+@Serializable data class TransactionDetail(val id: String) : ZennyRoute
+@Serializable data class EditTransaction(val id: String) : ZennyRoute
 //@Serializable data object ScanReceipt : ZennyRoute
 
 val ZennyNavConfig = SavedStateConfiguration {
@@ -26,14 +26,14 @@ val ZennyNavConfig = SavedStateConfiguration {
             subclass(SignIn::class, SignIn.serializer())
             subclass(MainShell::class, MainShell.serializer())
             subclass(Home::class, Home.serializer())
-            subclass(Expenses::class, Expenses.serializer())
+            subclass(Transactions::class, Transactions.serializer())
             subclass(Stats::class, Stats.serializer())
             subclass(Settings::class, Settings.serializer())
-            subclass(AddExpense::class, AddExpense.serializer())
+            subclass(AddTransaction::class, AddTransaction.serializer())
             subclass(Categories::class, Categories.serializer())
             subclass(PaymentMethods::class, PaymentMethods.serializer())
-            subclass(ExpenseDetail::class, ExpenseDetail.serializer())
-            subclass(EditExpense::class, EditExpense.serializer())
+            subclass(TransactionDetail::class, TransactionDetail.serializer())
+            subclass(EditTransaction::class, EditTransaction.serializer())
         }
     }
 }

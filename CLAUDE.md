@@ -1,10 +1,10 @@
 # Zenny
 
-Personal expense tracker. Kotlin Multiplatform with **shared Compose Multiplatform UI** —
+Personal expense and income tracker. Kotlin Multiplatform with **shared Compose Multiplatform UI** —
 Android and iOS render the same composables. Currency is JPY: amounts are whole yen,
 stored as `Long`, never a decimal type.
 
-Planned scope: expense tracking, OCR receipt scan, auto-categorization, search & filter,
+Planned scope: expense and income tracking, OCR receipt scan, auto-categorization, search & filter,
 monthly summaries and charts, payment method tracking, subscription/recurring tracking.
 
 ## Modules
@@ -103,12 +103,12 @@ Compose Resources, not Android `res/`. Files go in
 
 Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddExpense`, `EditExpense(id)`, `ExpenseDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`.
-- **Tabs** (`MainShell.kt`): `Home`, `Expenses`, `Stats`, `Settings`.
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddTransaction`, `EditTransaction(id)`, `TransactionDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`.
+- **Tabs** (`MainShell.kt`): `Home`, `Transactions` (labelled "Activity"), `Stats`, `Settings`.
 
 **Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
 everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
-(Categories, PaymentMethods, AddExpense, ExpenseDetail, EditExpense) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
+(Categories, PaymentMethods, AddTransaction, TransactionDetail, EditTransaction) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
 from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
 `adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
 
@@ -123,7 +123,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddExpense (add and edit), ExpenseList, ExpenseDetail, Home and Stats ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`).
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home and Stats ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`).
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
@@ -163,7 +163,7 @@ directly to see the actual error.
 
 **Session.** The 401 hook is a `handleResponseExceptionWithRequest` in `ZennyHttpClient`, not `validateResponse`: with
 `expectSuccess` Ktor's built-in validator throws first, so a `validateResponse` block never runs. Sign-in opts out of the Auth
-plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. Root back-stack entries get their own ViewModel store (`rememberViewModelStoreNavEntryDecorator` in `App`), cleared when the entry is popped, so Add expense opens blank each time. Tab screens share the `MainShell` entry's store and outlive tab switches. A screen that reacts to a one-shot state flag (`SignInUiState.signedIn`, `AddExpenseUiState.saved`) still consumes it.
+plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. Root back-stack entries get their own ViewModel store (`rememberViewModelStoreNavEntryDecorator` in `App`), cleared when the entry is popped, so Add transaction opens blank each time. Tab screens share the `MainShell` entry's store and outlive tab switches. A screen that reacts to a one-shot state flag (`SignInUiState.signedIn`, `AddTransactionUiState.saved`) still consumes it.
 
 Logging is gated by `ZennyLog.enabled`, set from `ZennyConfig.enableLogging` (debug builds only), so
 release builds print nothing. Logcat filters: `tag:HttpClient` for requests/responses (Ktor's `Logging` is routed there
@@ -178,9 +178,9 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 ## Unsettled
 
 - **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
-- Expenses: create (`POST api/expenses`), list (`GET api/expenses`, the Expenses tab: grouped by day, client-side search and filters, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddExpenseRoute(expenseId = …)`. The detail screen has no line items or receipt yet — the data model has neither. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
+- Transactions: the app models expenses and income as one `Transaction` with a `TransactionType`; categories carry a type too, and a transaction only uses its own type's categories. The wire is still the backend's `api/expenses` resource (`ExpenseDto` and friends in `data/remote/` keep that name) plus an optional `type` field: a reply without one is an expense, so a backend that only knows expenses keeps working. Create (`POST api/expenses`, sends `type`), list (`GET api/expenses`, the Activity tab: grouped by day, All / Expenses / Income switch, client-side search and filters, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo; the type can't change once saved, so the form hides the switch) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddTransactionRoute(transactionId = …)`. Income defaults to a `PaymentType.Bank` method. Refunds (linked to the expense they reverse) and recurring income are in the ERD but not built. The detail screen has no line items or receipt yet — the data model has neither. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
-- Expense filters (`ui/expense/ExpenseFilter.kt`) are client-side and apply live: categories and payment methods (any of those picked), a date range (all time, this month, this month plus the two before, or custom), and a min/max amount. They live in `ExpenseListViewModel`, so they survive tab switches but not a restart.
-- Home is computed client-side from the full expense list (`ui/home/MonthSummary.kt`): this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan, recurring and "See all" (Stats) links until those exist.
-- Stats (`ui/stats/`) is computed the same way and shares `categoryShares` with Home. The current month compares with last month up to the same day (like Home); a past month compares with the whole month before it. Months step back to the first expense or the start of the 6-month trend chart, whichever is earlier, and forward to the current month. The donut is a `Canvas`; the per-category list carries the numbers for screen readers.
+- Transaction filters (`ui/transaction/TransactionFilter.kt`) are client-side and apply live: the type (its own switch above the list, not counted as a filter and kept by Reset; switching drops category picks of the other type), categories and payment methods (any of those picked), a date range (all time, this month, this month plus the two before, or custom), and a min/max amount. They live in `TransactionListViewModel`, so they survive tab switches but not a restart.
+- Home is computed client-side from the full list, expenses only (`ui/home/MonthSummary.kt`); income shows in its recent list but not in the month card: this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan, recurring and "See all" (Stats) links until those exist.
+- Stats (`ui/stats/`) is computed the same way, also expenses only, and shares `categoryShares` with Home. The current month compares with last month up to the same day (like Home); a past month compares with the whole month before it. Months step back to the first expense or the start of the 6-month trend chart, whichever is earlier, and forward to the current month. The donut is a `Canvas`; the per-category list carries the numbers for screen readers.
 - Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.

@@ -95,7 +95,7 @@ class PaymentMethodViewModel(
         draftNote.clearText()
         _state.update {
             it.copy(
-                // The first method becomes the default, so new expenses always have one to pre-select.
+                // The first method becomes the default, so new transactions always have one to pre-select.
                 draft = PaymentMethodDraft(
                     id = null,
                     type = PaymentType.Cash,

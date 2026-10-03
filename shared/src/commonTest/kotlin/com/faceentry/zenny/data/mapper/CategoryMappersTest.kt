@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.mapper
 
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.remote.dto.CategoryDto
 import kotlin.test.Test
@@ -47,7 +48,7 @@ class CategoryMappersTest {
 
     @Test
     fun `dto maps to domain with icon fallback`() {
-        val category = CategoryDto("7", "Coffee", "#2F9E5B", icon = null, isDefault = false, sortOrder = 3).toDomain()
+        val category = CategoryDto("7", null, "Coffee", "#2F9E5B", icon = null, isDefault = false, sortOrder = 3).toDomain()
 
         assertEquals("7", category.id)
         assertEquals(0xFF2F9E5BL, category.colorArgb)
@@ -58,9 +59,9 @@ class CategoryMappersTest {
     @Test
     fun `list is ordered by sort order`() {
         val list = listOf(
-            CategoryDto("a", "Third", "#000000", sortOrder = 2),
-            CategoryDto("b", "First", "#000000", sortOrder = 0),
-            CategoryDto("c", "Second", "#000000", sortOrder = 1)
+            CategoryDto("a", null, "Third", "#000000", sortOrder = 2),
+            CategoryDto("b", null, "First", "#000000", sortOrder = 0),
+            CategoryDto("c", null, "Second", "#000000", sortOrder = 1)
         ).toDomain()
 
         assertEquals(listOf("First", "Second", "Third"), list.map { it.name })
@@ -68,7 +69,7 @@ class CategoryMappersTest {
 
     @Test
     fun `update dto carries only the changed fields`() {
-        val before = Category("1", "Food", 0xFFE4572EL, "restaurant", isDefault = false, sortOrder = 0)
+        val before = Category("1", TransactionType.Expense, "Food", 0xFFE4572EL, "restaurant", isDefault = false, sortOrder = 0)
 
         val renamed = before.copy(name = "Dining").toUpdateDto(before)
         assertEquals("Dining", renamed.name)
@@ -83,10 +84,17 @@ class CategoryMappersTest {
 
     @Test
     fun `create dto sends colour as hex`() {
-        val dto = Category("", "Pets", 0xFFA94FC9L, "pets", isDefault = false, sortOrder = 0).toCreateDto()
+        val dto = Category("", TransactionType.Expense, "Pets", 0xFFA94FC9L, "pets", isDefault = false, sortOrder = 0).toCreateDto()
 
         assertEquals("Pets", dto.name)
         assertEquals("#A94FC9", dto.color)
         assertEquals("pets", dto.icon)
+    }
+
+    @Test
+    fun `categories read their type and send it when created`() {
+        assertEquals(TransactionType.Expense, CategoryDto("1", null, "Food", "#000000").toDomain().type)
+        assertEquals(TransactionType.Income, CategoryDto("2", "income", "Salary", "#000000").toDomain().type)
+        assertEquals("income", Category("", TransactionType.Income, "Salary", 0xFF1F8A5BL, "work", isDefault = false, sortOrder = 0).toCreateDto().type)
     }
 }

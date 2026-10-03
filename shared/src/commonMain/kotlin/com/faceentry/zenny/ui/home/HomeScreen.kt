@@ -44,6 +44,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.domain.PaymentType
 import com.faceentry.zenny.ui.category.categoryIcon
 import com.faceentry.zenny.ui.category.composeColor
@@ -51,7 +52,7 @@ import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.LoadError
 import com.faceentry.zenny.ui.components.groupedDigits
-import com.faceentry.zenny.ui.expense.ExpenseRow
+import com.faceentry.zenny.ui.transaction.TransactionRow
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.payment.label
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -63,8 +64,9 @@ import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.expenses_untitled
-import zenny.shared.generated.resources.home_all_expenses
+import zenny.shared.generated.resources.transactions_untitled
+import zenny.shared.generated.resources.transactions_untitled_income
+import zenny.shared.generated.resources.home_see_all
 import zenny.shared.generated.resources.home_change_down
 import zenny.shared.generated.resources.home_change_up
 import zenny.shared.generated.resources.home_change_vs
@@ -86,7 +88,7 @@ import zenny.shared.generated.resources.ic_savings_filled
 import zenny.shared.generated.resources.ic_trending_down
 import zenny.shared.generated.resources.ic_trending_up
 
-/** "Sep 8", beside each recent expense. */
+/** "Sep 8", beside each recent transaction. */
 private val ShortDayFormat = LocalDate.Format {
     monthName(MonthNames.ENGLISH_ABBREVIATED)
     char(' ')
@@ -103,7 +105,7 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
-    onSeeAllExpenses: () -> Unit,
+    onSeeAllTransactions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = ZennyTheme.colors
@@ -115,9 +117,9 @@ fun HomeScreen(
         when {
             state.loading -> HomeSkeleton()
 
-            !state.hasExpenses && state.error != null -> LoadError(state.error, onRetry)
+            !state.hasTransactions && state.error != null -> LoadError(state.error, onRetry)
 
-            !state.hasExpenses || month == null -> Welcome(state.today, onAdd)
+            !state.hasTransactions || month == null -> Welcome(state.today, onAdd)
 
             else -> PullToRefreshBox(
                 isRefreshing = state.refreshing,
@@ -137,7 +139,7 @@ fun HomeScreen(
                     if (month.shares.isNotEmpty()) {
                         item(key = "shares") { WhereItWent(month.shares) }
                     }
-                    item(key = "recent") { Recent(state.recent, onOpen, onSeeAllExpenses) }
+                    item(key = "recent") { Recent(state.recent, onOpen, onSeeAllTransactions) }
                 }
             }
         }
@@ -374,7 +376,7 @@ private fun ShareBar(share: CategoryShare) {
 }
 
 @Composable
-private fun Recent(recent: List<RecentExpense>, onOpen: (String) -> Unit, onSeeAll: () -> Unit) {
+private fun Recent(recent: List<RecentTransaction>, onOpen: (String) -> Unit, onSeeAll: () -> Unit) {
     val colors = ZennyTheme.colors
     val shape = RoundedCornerShape(24.dp)
 
@@ -390,7 +392,7 @@ private fun Recent(recent: List<RecentExpense>, onOpen: (String) -> Unit, onSeeA
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = stringResource(Res.string.home_all_expenses),
+                text = stringResource(Res.string.home_see_all),
                 style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                 color = colors.primary,
                 modifier = Modifier
@@ -415,7 +417,7 @@ private fun Recent(recent: List<RecentExpense>, onOpen: (String) -> Unit, onSeeA
 }
 
 @Composable
-private fun RecentRow(item: RecentExpense, onClick: () -> Unit) {
+private fun RecentRow(item: RecentTransaction, onClick: () -> Unit) {
     val colors = ZennyTheme.colors
     val row = item.row
     val category = row.category
@@ -443,7 +445,9 @@ private fun RecentRow(item: RecentExpense, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = row.title ?: category?.name ?: stringResource(Res.string.expenses_untitled),
+                text = row.title ?: category?.name ?: stringResource(
+                    if (row.isIncome) Res.string.transactions_untitled_income else Res.string.transactions_untitled
+                ),
                 style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
                 color = colors.onSurface,
                 maxLines = 1,
@@ -473,13 +477,13 @@ private fun RecentRow(item: RecentExpense, onClick: () -> Unit) {
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = "¥" + row.amountYen.groupedDigits(),
+                text = (if (row.isIncome) "+¥" else "¥") + row.amountYen.groupedDigits(),
                 style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
-                color = colors.onSurface
+                color = if (row.isIncome) colors.income else colors.onSurface
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = item.spentOn.format(ShortDayFormat),
+                text = item.occurredOn.format(ShortDayFormat),
                 style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.onSurfaceMuted
             )
@@ -575,8 +579,8 @@ private fun HomeSkeleton() {
     }
 }
 
-private val previewGroceries = Category("2", "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
-private val previewFood = Category("1", "Food & Dining", 0xFFE4572E, "restaurant", isDefault = true, sortOrder = 0)
+private val previewGroceries = Category("2", TransactionType.Expense, "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
+private val previewFood = Category("1", TransactionType.Expense, "Food & Dining", 0xFFE4572E, "restaurant", isDefault = true, sortOrder = 0)
 
 private val previewState = HomeUiState(
     today = LocalDate(2026, 9, 8),
@@ -594,10 +598,10 @@ private val previewState = HomeUiState(
         )
     ),
     recent = listOf(
-        RecentExpense(ExpenseRow("2", 842, "セブン-イレブン", previewFood, PaymentType.IcCard), LocalDate(2026, 9, 8)),
-        RecentExpense(ExpenseRow("1", 3_480, "業務スーパー", previewGroceries, PaymentType.CreditCard), LocalDate(2026, 9, 7))
+        RecentTransaction(TransactionRow("2", false, 842, "セブン-イレブン", previewFood, PaymentType.IcCard), LocalDate(2026, 9, 8)),
+        RecentTransaction(TransactionRow("1", false, 3_480, "業務スーパー", previewGroceries, PaymentType.CreditCard), LocalDate(2026, 9, 7))
     ),
-    hasExpenses = true
+    hasTransactions = true
 )
 
 @Preview
