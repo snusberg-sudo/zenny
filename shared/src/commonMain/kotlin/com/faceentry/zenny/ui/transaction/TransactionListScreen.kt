@@ -19,10 +19,6 @@ import zenny.shared.generated.resources.transactions_footer_mixed
 import zenny.shared.generated.resources.transactions_kind_all
 import zenny.shared.generated.resources.transactions_kind_expenses
 import zenny.shared.generated.resources.transactions_untitled_income
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
 import zenny.shared.generated.resources.transactions_filters
 import zenny.shared.generated.resources.transactions_filters_active
 import zenny.shared.generated.resources.transactions_no_filter_matches
@@ -82,7 +78,11 @@ import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.LoadError
 import com.faceentry.zenny.ui.components.TextSkeleton
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.dayHeading
+import com.faceentry.zenny.ui.components.monthDay
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.payment.label
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -251,7 +251,7 @@ private fun DayGroup(group: TransactionDayGroup, today: LocalDate, onOpen: (Stri
     Column(Modifier.padding(bottom = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) {
             Text(
-                text = transactionDayLabel(group.date, today),
+                text = group.date.dayHeading(today, dateStyle()),
                 style = captionStyle.copy(fontWeight = FontWeight.ExtraBold),
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -397,8 +397,10 @@ private fun NoMatches(query: String, filtersActive: Boolean, onResetFilters: () 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = if (query.isNotEmpty()) stringResource(Res.string.transactions_no_matches, query)
-            else stringResource(Res.string.transactions_no_filter_matches),
+            text = (
+                if (query.isNotEmpty()) stringResource(Res.string.transactions_no_matches, query)
+                else stringResource(Res.string.transactions_no_filter_matches)
+            ).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -453,13 +455,6 @@ private fun FilterButton(activeCount: Int, onClick: () -> Unit) {
     }
 }
 
-/** "Sep 1", in a custom date range chip. */
-private val RangeDayFormat = LocalDate.Format {
-    monthName(MonthNames.ENGLISH_ABBREVIATED)
-    char(' ')
-    day(padding = Padding.NONE)
-}
-
 /** One removable chip per active filter, under the search field. */
 @Composable
 private fun ActiveFilters(
@@ -471,6 +466,7 @@ private fun ActiveFilters(
     onClearDateRange: () -> Unit,
     onClearAmounts: () -> Unit
 ) {
+    val style = dateStyle()
     val rangeLabel = when (filter.range) {
         DateRange.AllTime -> null
         DateRange.ThisMonth -> stringResource(Res.string.filter_range_month)
@@ -480,8 +476,8 @@ private fun ActiveFilters(
             val end = filter.customEnd
             when {
                 start == null || end == null -> null
-                start == end -> start.format(RangeDayFormat)
-                else -> "${start.format(RangeDayFormat)} – ${end.format(RangeDayFormat)}"
+                start == end -> start.monthDay(style)
+                else -> "${start.monthDay(style)} – ${end.monthDay(style)}"
             }
         }
     }
@@ -570,7 +566,7 @@ private fun EmptyState(onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(Res.string.transactions_empty_body),
+            text = stringResource(Res.string.transactions_empty_body).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center

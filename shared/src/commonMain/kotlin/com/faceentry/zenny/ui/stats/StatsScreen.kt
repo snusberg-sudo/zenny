@@ -51,13 +51,13 @@ import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.monthYear
+import com.faceentry.zenny.ui.components.shortMonthName
 import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.home.CategoryShare
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,15 +87,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/** "September 2026". */
-private val MonthYearFormat = LocalDate.Format {
-    monthName(MonthNames.ENGLISH_FULL)
-    char(' ')
-    year()
-}
 
-/** "Sep", under a trend bar. */
-private val ShortMonthFormat = LocalDate.Format { monthName(MonthNames.ENGLISH_ABBREVIATED) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,7 +111,7 @@ fun StatsScreen(
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp)
         )
         MonthSwitcher(
-            label = state.month.format(MonthYearFormat),
+            label = state.month.monthYear(dateStyle()),
             canGoBack = state.canGoBack,
             canGoForward = state.canGoForward,
             onPrevious = onPreviousMonth,
@@ -147,7 +139,7 @@ fun StatsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     if (stats.totalYen == 0L) {
-                        item(key = "empty") { EmptyMonth(state.month.format(MonthYearFormat)) }
+                        item(key = "empty") { EmptyMonth(state.month.monthYear(dateStyle())) }
                     } else {
                         item(key = "summary") { SummaryCard(stats) }
                         item(key = "categories") { ByCategory(stats.shares) }
@@ -489,7 +481,7 @@ private fun TrendCard(trend: List<MonthTotal>, selected: LocalDate, onPick: (Loc
                 val isSelected = month.month == selected
                 val spoken = stringResource(
                     Res.string.stats_trend_bar,
-                    month.month.format(MonthYearFormat),
+                    month.month.monthYear(dateStyle()),
                     month.totalYen.groupedDigits()
                 )
                 Column(
@@ -517,7 +509,7 @@ private fun TrendCard(trend: List<MonthTotal>, selected: LocalDate, onPick: (Loc
                             )
                     )
                     Text(
-                        text = month.month.format(ShortMonthFormat),
+                        text = month.month.shortMonthName(dateStyle()),
                         style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
                         color = labelColor
                     )

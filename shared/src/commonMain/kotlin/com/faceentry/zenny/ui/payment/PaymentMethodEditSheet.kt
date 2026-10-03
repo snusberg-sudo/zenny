@@ -42,6 +42,7 @@ import com.faceentry.zenny.data.domain.PaymentType
 import com.faceentry.zenny.ui.components.SheetActions
 import com.faceentry.zenny.ui.components.SheetLabel
 import com.faceentry.zenny.ui.components.SheetTextField
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -219,7 +220,7 @@ private fun DefaultToggle(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = stringResource(Res.string.payment_method_make_default_desc),
+                text = stringResource(Res.string.payment_method_make_default_desc).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.onSurfaceMuted
             )

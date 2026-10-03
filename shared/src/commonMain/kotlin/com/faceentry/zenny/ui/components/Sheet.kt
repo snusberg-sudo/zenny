@@ -96,7 +96,7 @@ fun SheetTextField(
 
         if (error != null) {
             Text(
-                text = stringResource(error),
+                text = stringResource(error).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.error,
                 modifier = Modifier.padding(start = 4.dp, top = 8.dp)

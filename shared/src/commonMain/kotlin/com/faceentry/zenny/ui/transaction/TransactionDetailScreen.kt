@@ -49,11 +49,13 @@ import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.ink
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -136,7 +138,7 @@ fun TransactionDetailScreen(
             },
             text = {
                 Text(
-                    text = stringResource(Res.string.expense_delete_body),
+                    text = stringResource(Res.string.expense_delete_body).withJapaneseLineBreaks(),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
                     color = colors.onSurfaceVariant
                 )
@@ -279,7 +281,7 @@ private fun Content(transaction: Transaction, state: TransactionDetailUiState, o
 
         if (state.deleteError != null) {
             Text(
-                text = stringResource(state.deleteError),
+                text = stringResource(state.deleteError).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.error,
                 textAlign = TextAlign.Center,
@@ -390,7 +392,7 @@ private fun DetailRows(transaction: Transaction, paymentMethod: PaymentMethod?) 
             if (transaction.isIncome) Res.string.transaction_detail_received_in else Res.string.transaction_detail_payment,
             paymentMethod?.name ?: stringResource(Res.string.transaction_detail_unknown)
         ),
-        Triple(Res.drawable.ic_event, Res.string.transaction_detail_date, transaction.occurredOn.format(FullDateFormat)),
+        Triple(Res.drawable.ic_event, Res.string.transaction_detail_date, transaction.occurredOn.fullDate(dateStyle())),
         if (transaction.isIncome) {
             Triple(Res.drawable.ic_account_balance, Res.string.transaction_detail_from, transaction.counterparty ?: none)
         } else {

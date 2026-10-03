@@ -59,6 +59,8 @@ import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.BoxSkeleton
 import com.faceentry.zenny.ui.components.SegmentedControl
+import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.SheetTextField
 import com.faceentry.zenny.ui.components.transactionTypeSegments
 import com.faceentry.zenny.ui.components.groupedDigits
@@ -67,8 +69,8 @@ import com.faceentry.zenny.ui.theme.ZennyTheme
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -350,7 +352,7 @@ private fun ScanNoteBanner(note: ScanNote, onDismiss: () -> Unit) {
                     ScanNote.NothingRead -> Res.string.scan_note_nothing
                     ScanNote.Failed -> Res.string.scan_note_failed
                 }
-            ),
+            ).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
             color = colors.onSurfaceVariant,
             modifier = Modifier.weight(1f).padding(vertical = 6.dp)
@@ -516,7 +518,7 @@ private fun <T> TileGrid(
 
         items.isEmpty() -> if (emptyText != null) {
             Text(
-                text = stringResource(emptyText),
+                text = stringResource(emptyText).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                 color = ZennyTheme.colors.onSurfaceMuted,
                 modifier = rowModifier
@@ -614,7 +616,7 @@ private fun InlineError(message: StringResource, onRetry: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = stringResource(message),
+            text = stringResource(message).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
             color = colors.onSurfaceVariant,
             modifier = Modifier.weight(1f)
@@ -690,7 +692,7 @@ private fun SaveBar(label: StringResource, saving: Boolean, error: StringResourc
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline))
         if (error != null) {
             Text(
-                text = stringResource(error),
+                text = stringResource(error).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.error,
                 textAlign = TextAlign.Center,
@@ -726,6 +728,6 @@ private fun SaveBar(label: StringResource, saving: Boolean, error: StringResourc
 
 @Composable
 private fun formatDate(date: LocalDate, today: LocalDate): String {
-    val formatted = date.format(FullDateFormat)
+    val formatted = date.fullDate(dateStyle())
     return if (date == today) stringResource(Res.string.expense_date_today, formatted) else formatted
 }

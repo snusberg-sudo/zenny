@@ -1,0 +1,2 @@
+/* Shown when the receipt scanner first asks for the camera. */
+"NSCameraUsageDescription" = "Zenny uses the camera to scan receipts. The photo is read on your phone and isn’t kept.";

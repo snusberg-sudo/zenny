@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.ui.components.DetailHeader
 import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +85,7 @@ fun PaymentMethodScreen(
                 item {
                     if (state.paymentMethods.isEmpty()) {
                         Text(
-                            text = stringResource(Res.string.payment_methods_empty),
+                            text = stringResource(Res.string.payment_methods_empty).withJapaneseLineBreaks(),
                             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
                             color = colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -108,7 +109,7 @@ fun PaymentMethodScreen(
                     }
                 }
 
-                item { InfoNote(stringResource(Res.string.payment_methods_info)) }
+                item { InfoNote(stringResource(Res.string.payment_methods_info).withJapaneseLineBreaks()) }
             }
         }
     }

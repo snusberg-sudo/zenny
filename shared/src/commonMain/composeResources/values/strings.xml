@@ -1,4 +1,6 @@
 <resources>
+    <!-- How dates are written in this language; see ui/components/Dates.kt. -->
+    <string name="date_style">en</string>
     <string name="login_greetings">Welcome back</string>
     <string name="login_desc_message">Sign in to Zenny to keep track of every yen.</string>
     <string name="email_label">Email</string>
