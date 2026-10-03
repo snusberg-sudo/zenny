@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +101,15 @@ import zenny.shared.generated.resources.ic_edit_calendar
 import zenny.shared.generated.resources.ic_event
 import zenny.shared.generated.resources.ic_notes
 import zenny.shared.generated.resources.ic_storefront
+import zenny.shared.generated.resources.ic_document_scanner
+import zenny.shared.generated.resources.ic_info
+import zenny.shared.generated.resources.scan_action
+import zenny.shared.generated.resources.scan_note_dismiss
+import zenny.shared.generated.resources.scan_note_failed
+import zenny.shared.generated.resources.scan_note_filled
+import zenny.shared.generated.resources.scan_note_no_total
+import zenny.shared.generated.resources.scan_note_nothing
+import zenny.shared.generated.resources.scan_reading
 import zenny.shared.generated.resources.ic_account_balance
 import zenny.shared.generated.resources.income_add_title
 import zenny.shared.generated.resources.income_amount_spoken
@@ -118,6 +128,7 @@ fun AddTransactionScreen(
     today: LocalDate,
     counterparty: TextFieldState,
     memo: TextFieldState,
+    items: List<ItemFields>,
     onClose: () -> Unit,
     onOpenKeypad: () -> Unit,
     onCloseKeypad: () -> Unit,
@@ -126,6 +137,10 @@ fun AddTransactionScreen(
     onSelectCategory: (String) -> Unit,
     onSelectPaymentMethod: (String) -> Unit,
     onOpenDatePicker: () -> Unit,
+    onAddItem: () -> Unit,
+    onRemoveItem: (Long) -> Unit,
+    onScan: () -> Unit,
+    onDismissScanNote: () -> Unit,
     onRetry: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
@@ -142,7 +157,9 @@ fun AddTransactionScreen(
                     state.isIncome -> if (state.isEditing) Res.string.income_edit_title else Res.string.income_add_title
                     else -> if (state.isEditing) Res.string.expense_edit_title else Res.string.expense_add_title
                 },
-                onClose = onClose
+                onClose = onClose,
+                // Receipts are expenses; income has nothing to scan.
+                onScan = onScan.takeUnless { state.isIncome }
             )
 
             Column(
@@ -151,6 +168,8 @@ fun AddTransactionScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = if (state.keypadOpen) KEYPAD_HEIGHT else 24.dp)
             ) {
+                state.scanNote?.let { ScanNoteBanner(it, onDismissScanNote) }
+
                 // The type is fixed once saved: switching would leave the category of the other type.
                 if (!state.isEditing) {
                     SegmentedControl(
@@ -223,6 +242,18 @@ fun AddTransactionScreen(
                         modifier = closeKeypadOnFocus
                     )
                 }
+
+                // Receipt lines are an expense thing; income has nothing to itemise.
+                if (!state.isIncome) {
+                    ItemsCard(
+                        items = items,
+                        amountYen = state.amountYen,
+                        onAdd = onAddItem,
+                        onRemove = onRemoveItem,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
+                        fieldModifier = closeKeypadOnFocus
+                    )
+                }
             }
 
             if (!state.keypadOpen) {
@@ -254,11 +285,95 @@ fun AddTransactionScreen(
         ) {
             AmountKeypad(onKey = onKey, onDone = onCloseKeypad)
         }
+
+        if (state.scanning) ReadingOverlay()
+    }
+}
+
+/** Over the whole form while the page is read; it takes a second or two and nothing else should change meanwhile. */
+@Composable
+private fun ReadingOverlay() {
+    val colors = ZennyTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.scrim)
+            // Swallow taps so the form underneath can't be edited mid-read.
+            .clickable(interactionSource = null, indication = null, onClick = {}),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .background(colors.surface, ZennyTheme.shapes.Card)
+                .padding(horizontal = 28.dp, vertical = 24.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CircularProgressIndicator(color = colors.primary, strokeWidth = 2.5.dp, modifier = Modifier.size(32.dp))
+            Text(
+                text = stringResource(Res.string.scan_reading),
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                color = colors.onSurface
+            )
+        }
     }
 }
 
 @Composable
-private fun Header(title: StringResource, onClose: () -> Unit) {
+private fun ScanNoteBanner(note: ScanNote, onDismiss: () -> Unit) {
+    val colors = ZennyTheme.colors
+    val problem = note != ScanNote.Filled
+
+    Row(
+        modifier = Modifier
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+            .fillMaxWidth()
+            .background(if (problem) colors.surfaceVariant else colors.primarySoft, ZennyTheme.shapes.Small)
+            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 2.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            painter = painterResource(if (problem) Res.drawable.ic_info else Res.drawable.ic_document_scanner),
+            contentDescription = null,
+            tint = if (problem) colors.onSurfaceVariant else colors.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = stringResource(
+                when (note) {
+                    ScanNote.Filled -> Res.string.scan_note_filled
+                    ScanNote.NoTotal -> Res.string.scan_note_no_total
+                    ScanNote.NothingRead -> Res.string.scan_note_nothing
+                    ScanNote.Failed -> Res.string.scan_note_failed
+                }
+            ),
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(vertical = 6.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_close),
+                contentDescription = stringResource(Res.string.scan_note_dismiss),
+                tint = colors.onSurfaceMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Header(title: StringResource, onClose: () -> Unit, onScan: (() -> Unit)?) {
     val colors = ZennyTheme.colors
 
     Row(
@@ -283,8 +398,25 @@ private fun Header(title: StringResource, onClose: () -> Unit) {
         Text(
             text = stringResource(title),
             style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp),
-            color = colors.onSurface
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f)
         )
+        if (onScan != null) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(role = Role.Button, onClick = onScan),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_document_scanner),
+                    contentDescription = stringResource(Res.string.scan_action),
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+        }
     }
 }
 

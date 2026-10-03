@@ -1,5 +1,6 @@
 package com.faceentry.zenny.ui.transaction
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.faceentry.zenny.data.domain.TransactionType
 import androidx.compose.foundation.text.input.clearText
 import com.faceentry.zenny.data.repository.CategoryRepository
@@ -30,7 +31,8 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
     private val today = LocalDate(2026, 9, 30)
     private val transaction = expenseJson(
         7, amount = "\"3480.00\"", categoryId = 2, paymentMethodId = 2,
-        occurredOn = "2026-09-07", counterparty = "Gyomu Super", memo = "Weekly shop"
+        occurredOn = "2026-09-07", counterparty = "Gyomu Super", memo = "Weekly shop",
+        items = """[{"name":"Milk","unit_price":"218.00","quantity":"2.000","tax_rate":8,"sort_order":0}]"""
     )
 
     private class Setup(val vm: AddTransactionViewModel, val transactions: TransactionRepository, val recorded: RecordedRequests)
@@ -123,5 +125,23 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
         assertEquals(listOf("3"), state.categories.map { it.id })
         assertEquals("3", state.categoryId)
         assertEquals(TransactionType.Income, s.vm.state.value.type)
+    }
+
+    @Test
+    fun `items load into rows and changing one sends the whole list`() = runTest {
+        val s = setup()
+        s.vm.loaded()
+
+        assertEquals(listOf("Milk"), s.vm.items.map { it.name.text.toString() })
+        assertEquals("2", s.vm.items.single().quantity.text.toString())
+
+        s.vm.items.single().quantity.setTextAndPlaceCursorAtEnd("3")
+        s.vm.save()
+        s.vm.state.awaitState { it.saved }
+
+        assertEquals(
+            """{"items":[{"name":"Milk","unit_price":218,"quantity":3.0,"line_total":654,"tax_rate":8,"sort_order":0}]}""",
+            s.recorded.last.bodyText()
+        )
     }
 }

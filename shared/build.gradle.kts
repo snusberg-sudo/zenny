@@ -45,6 +45,10 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.activity.compose)
+            // Receipt scanning: Play Services' document scanner, and the Japanese text model bundled in the APK.
+            implementation(libs.mlkit.documentScanner)
+            implementation(libs.mlkit.textRecognitionJapanese)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

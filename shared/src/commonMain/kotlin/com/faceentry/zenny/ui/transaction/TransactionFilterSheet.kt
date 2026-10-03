@@ -21,11 +21,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLength
-import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -59,6 +56,7 @@ import com.faceentry.zenny.ui.category.ink
 import com.faceentry.zenny.ui.category.tint
 import com.faceentry.zenny.ui.components.SheetLabel
 import com.faceentry.zenny.ui.payment.icon
+import com.faceentry.zenny.ui.components.YenInput
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
@@ -82,11 +80,6 @@ import zenny.shared.generated.resources.filter_reset
 import zenny.shared.generated.resources.filter_show_many
 import zenny.shared.generated.resources.filter_show_one
 import zenny.shared.generated.resources.filter_title
-
-/** Digits only, and no more than the Add transaction keypad allows. */
-private val AmountInput = InputTransformation.maxLength(8).then {
-    if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
-}
 
 /** Changes apply as they're made, so the button shows the live count and just closes the sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -294,7 +287,7 @@ private fun AmountBox(state: TextFieldState, placeholder: String, modifier: Modi
 
     BasicTextField(
         state = state,
-        inputTransformation = AmountInput,
+        inputTransformation = YenInput,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = textStyle,

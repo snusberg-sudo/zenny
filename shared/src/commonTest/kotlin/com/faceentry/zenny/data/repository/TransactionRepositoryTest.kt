@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyError
@@ -161,7 +162,7 @@ class TransactionRepositoryTest {
         })
         repo.refresh()
 
-        val result = repo.update("1", 1500, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null)
+        val result = repo.update("1", 1500, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null, items = emptyList())
 
         assertIs<ApiResult.Success<*>>(result)
         assertEquals(HttpMethod.Patch, recorded.last.method)
@@ -176,7 +177,7 @@ class TransactionRepositoryTest {
         val repo = TransactionRepository(testApi(recorded = recorded) { json(listJson(expenseJson(1, counterparty = "Lawson"))) })
         repo.refresh()
 
-        repo.update("1", 1320, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null)
+        repo.update("1", 1320, "1", "1", LocalDate(2026, 9, 30), "Lawson", memo = null, items = emptyList())
 
         assertEquals(1, recorded.count)
     }
@@ -223,5 +224,27 @@ class TransactionRepositoryTest {
 
         assertTrue(recorded.last.bodyText().startsWith("""{"type":"income","amount":280000,"""), recorded.last.bodyText())
         assertTrue(repo.transactions.value.single().isIncome)
+    }
+
+    @Test
+    fun `items are posted with their line totals in order`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = TransactionRepository(testApi(recorded = recorded) {
+            json("""{"data":${expenseJson(9, amount = "\"1000.00\"", items = """[{"name":"Milk","unit_price":"218.00","quantity":"2.000"}]""")}}""", HttpStatusCode.Created)
+        })
+
+        repo.create(
+            TransactionType.Expense, 1000, "1", "1", LocalDate(2026, 9, 7), null, null,
+            items = listOf(TransactionItem("Milk", 218, 2.0, taxRate = 8), TransactionItem("Bread", 158))
+        )
+
+        assertTrue(
+            recorded.last.bodyText().endsWith(
+                """"items":[{"name":"Milk","unit_price":218,"quantity":2.0,"line_total":436,"tax_rate":8,"sort_order":0},""" +
+                    """{"name":"Bread","unit_price":158,"quantity":1.0,"line_total":158,"sort_order":1}]}"""
+            ),
+            recorded.last.bodyText()
+        )
+        assertEquals(436L, repo.transactions.value.single().itemsTotalYen)
     }
 }

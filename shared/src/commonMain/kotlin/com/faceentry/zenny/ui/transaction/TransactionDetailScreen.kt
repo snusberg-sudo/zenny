@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.domain.Transaction
+import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.data.domain.PaymentType
 import com.faceentry.zenny.ui.category.categoryIcon
@@ -80,6 +81,12 @@ import zenny.shared.generated.resources.ic_notes
 import zenny.shared.generated.resources.ic_payments
 import zenny.shared.generated.resources.ic_receipt_long
 import zenny.shared.generated.resources.ic_storefront
+import zenny.shared.generated.resources.ic_list_alt
+import zenny.shared.generated.resources.items_detail_covered
+import zenny.shared.generated.resources.items_detail_title
+import zenny.shared.generated.resources.items_subtotal
+import zenny.shared.generated.resources.items_unit_times
+import zenny.shared.generated.resources.items_unitemized
 import zenny.shared.generated.resources.ic_account_balance
 import zenny.shared.generated.resources.income_delete_title
 import zenny.shared.generated.resources.transaction_detail_from
@@ -266,6 +273,8 @@ private fun Content(transaction: Transaction, state: TransactionDetailUiState, o
 
         DetailRows(transaction, state.paymentMethod)
 
+        if (transaction.items.isNotEmpty()) LineItems(transaction)
+
         Actions(deleting = state.deleting, onEdit = onEdit, onDelete = onDelete)
 
         if (state.deleteError != null) {
@@ -277,6 +286,97 @@ private fun Content(transaction: Transaction, state: TransactionDetailUiState, o
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun LineItems(transaction: Transaction) {
+    val colors = ZennyTheme.colors
+    val rowStyle = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+    val captionStyle = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+
+    Column(
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp)
+            .fillMaxWidth()
+            .shadow(ZennyTheme.elevation.card, ZennyTheme.shapes.Card)
+            .background(colors.surface, ZennyTheme.shapes.Card)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(Res.drawable.ic_list_alt), null, tint = colors.primary, modifier = Modifier.size(19.dp))
+            Text(
+                text = stringResource(Res.string.items_detail_title),
+                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold),
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(
+                    Res.string.items_detail_covered,
+                    transaction.itemsTotalYen.groupedDigits(),
+                    transaction.amountYen.groupedDigits()
+                ),
+                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                color = colors.onSurfaceMuted
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        transaction.items.forEachIndexed { index, item ->
+            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = item.name,
+                    style = rowStyle,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                // 8% is Japan's reduced rate; receipts mark those lines, so the detail does too.
+                item.taxRate?.takeIf { it == 8 }?.let { rate ->
+                    Text(
+                        text = "$rate%",
+                        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier
+                            .background(colors.surfaceVariant, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
+                if (item.quantity != 1.0) {
+                    Text(
+                        text = stringResource(Res.string.items_unit_times, item.unitPriceYen.groupedDigits(), item.quantity.quantityText()),
+                        style = captionStyle,
+                        color = colors.onSurfaceMuted
+                    )
+                }
+                Text(
+                    text = "¥" + item.lineTotalYen.groupedDigits(),
+                    style = rowStyle.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"),
+                    color = colors.onSurface
+                )
+            }
+        }
+        Box(Modifier.padding(top = 4.dp, bottom = 10.dp).fillMaxWidth().height(1.dp).background(colors.outline))
+        ItemsTotalLine(stringResource(Res.string.items_subtotal), transaction.itemsTotalYen, colors.onSurfaceVariant)
+        if (transaction.unitemizedYen != 0L) {
+            Spacer(Modifier.height(6.dp))
+            ItemsTotalLine(stringResource(Res.string.items_unitemized), transaction.unitemizedYen, colors.onSurfaceMuted)
+        }
+    }
+}
+
+@Composable
+private fun ItemsTotalLine(label: String, yen: Long, color: Color) {
+    val style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(label, style = style, color = color, modifier = Modifier.weight(1f))
+        Text("¥" + yen.groupedDigits(), style = style, color = color)
     }
 }
 
@@ -391,7 +491,15 @@ private fun Actions(deleting: Boolean, onEdit: () -> Unit, onDelete: () -> Unit)
 private val previewCategory = Category("2", TransactionType.Expense, "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
 
 private val previewState = TransactionDetailUiState(
-    transaction = Transaction("4", TransactionType.Expense, 3_480, "2", "1", LocalDate(2026, 9, 7), "業務スーパー", "Weekly shop"),
+    transaction = Transaction(
+        "4", TransactionType.Expense, 3_480, "2", "1", LocalDate(2026, 9, 7), "業務スーパー", "Weekly shop",
+        items = listOf(
+            TransactionItem("牛乳", 218, 2.0, taxRate = 8),
+            TransactionItem("卵 10個", 298, taxRate = 8),
+            TransactionItem("ベーコン", 348, 2.0, taxRate = 8),
+            TransactionItem("鶏むね肉", 580, 2.0, taxRate = 8)
+        )
+    ),
     category = previewCategory,
     paymentMethod = PaymentMethod("1", "JCB card", PaymentType.CreditCard, note = null, isDefault = true)
 )

@@ -1,5 +1,10 @@
 package com.faceentry.zenny.ui.transaction
 
+import com.faceentry.zenny.ui.scan.ScanResult
+import com.faceentry.zenny.data.receipt.TextFragment
+import zenny.shared.generated.resources.items_err_over
+import zenny.shared.generated.resources.items_err_price
+import zenny.shared.generated.resources.items_err_name
 import com.faceentry.zenny.data.domain.TransactionType
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.faceentry.zenny.data.repository.CategoryRepository
@@ -268,5 +273,150 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
             """{"type":"income","amount":280000,"category_id":"3","payment_method_id":"3","spent_on":"2026-09-30"}""",
             recorded.last.bodyText()
         )
+    }
+
+    private fun AddTransactionViewModel.addItem(name: String, price: String, quantity: String = "1") {
+        addItem()
+        items.last().name.setTextAndPlaceCursorAtEnd(name)
+        items.last().unitPrice.setTextAndPlaceCursorAtEnd(price)
+        items.last().quantity.setTextAndPlaceCursorAtEnd(quantity)
+    }
+
+    @Test
+    fun `items are saved in order and blank rows are dropped`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded)
+        vm.loaded()
+        vm.type("1", "0", "0", "0")
+        vm.addItem("Milk", "218", "2")
+        vm.addItem()
+        vm.addItem(" Bread ", "158", "")
+
+        vm.save()
+        vm.state.awaitState { it.saved }
+
+        val body = recorded.last.bodyText()
+        assertTrue(""""items":[{"name":"Milk","unit_price":218,"quantity":2.0,"line_total":436,"sort_order":0},""" in body, body)
+        assertTrue("""{"name":"Bread","unit_price":158,"quantity":1.0,"line_total":158,"sort_order":1}]""" in body, body)
+    }
+
+    @Test
+    fun `an item without a name or price stops the save`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.type("1", "0", "0", "0")
+        vm.addItem("", "218")
+
+        vm.save()
+        assertEquals(Res.string.items_err_name, vm.state.value.saveError)
+        assertFalse(vm.state.value.keypadOpen)
+
+        vm.items.last().name.setTextAndPlaceCursorAtEnd("Milk")
+        vm.items.last().unitPrice.setTextAndPlaceCursorAtEnd("")
+        vm.save()
+        assertEquals(Res.string.items_err_price, vm.state.value.saveError)
+
+        vm.removeItem(vm.items.last().key)
+        assertTrue(vm.items.isEmpty())
+        assertNull(vm.state.value.saveError)
+    }
+
+    @Test
+    fun `items may cover part of the amount but not more`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.type("5", "0", "0")
+        vm.addItem("Milk", "218", "3")
+
+        vm.save()
+
+        assertEquals(Res.string.items_err_over, vm.state.value.saveError)
+        assertFalse(vm.state.value.saving)
+    }
+
+    @Test
+    fun `income saves without items`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded, onPost = { json("""{"data":${expenseJson(1, type = "income")}}""", HttpStatusCode.Created) })
+        vm.loaded()
+        vm.type("1", "0", "0", "0")
+        vm.addItem("Milk", "218")
+        vm.selectType(TransactionType.Income)
+
+        vm.save()
+        vm.state.awaitState { it.saved }
+
+        assertFalse("items" in recorded.last.bodyText(), recorded.last.bodyText())
+    }
+
+    /** Each line as one fragment, stacked down the page the way a recogniser reports them. */
+    private fun page(vararg lines: String) = ScanResult.Read(
+        lines.mapIndexed { i, text -> TextFragment(text, 0.05f, 0.04f * i, 0.95f, 0.04f * i + 0.03f) }
+    )
+
+    @Test
+    fun `a scanned receipt fills the amount date merchant and items`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.onScanReading()
+        assertTrue(vm.state.value.scanning)
+
+        vm.onScanResult(page("ローソン", "2026/09/07 19:02", "からあげクン ※ ¥238", "お茶 ※ ¥140", "合計 ¥378"))
+
+        val state = vm.state.value
+        assertFalse(state.scanning)
+        assertFalse(state.keypadOpen)
+        assertEquals(378L, state.amountYen)
+        assertEquals(LocalDate(2026, 9, 7), state.occurredOn)
+        assertEquals("ローソン", vm.counterparty.text.toString())
+        assertEquals(listOf("からあげクン", "お茶"), vm.items.map { it.name.text.toString() })
+        assertEquals(ScanNote.Filled, state.scanNote)
+    }
+
+    @Test
+    fun `a receipt without a total keeps the typed amount and says so`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.type("5", "0", "0")
+
+        vm.onScanResult(page("ローソン", "からあげクン ¥238"))
+
+        assertEquals(500L, vm.state.value.amountYen)
+        assertEquals(ScanNote.NoTotal, vm.state.value.scanNote)
+    }
+
+    @Test
+    fun `cancelling changes nothing and a failure or blank page leaves a note`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.type("5", "0", "0")
+
+        vm.onScanReading()
+        vm.onScanResult(ScanResult.Cancelled)
+        assertFalse(vm.state.value.scanning)
+        assertNull(vm.state.value.scanNote)
+
+        vm.onScanResult(ScanResult.Failed)
+        assertEquals(ScanNote.Failed, vm.state.value.scanNote)
+
+        vm.onScanResult(page("12:34"))
+        assertEquals(ScanNote.NothingRead, vm.state.value.scanNote)
+        assertEquals(500L, vm.state.value.amountYen)
+
+        vm.dismissScanNote()
+        assertNull(vm.state.value.scanNote)
+    }
+
+    @Test
+    fun `a receipt scanned while on income makes it an expense`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.selectType(TransactionType.Income)
+
+        vm.onScanResult(page("ローソン", "合計 ¥378"))
+
+        assertEquals(TransactionType.Expense, vm.state.value.type)
+        assertEquals("1", vm.state.value.categoryId)
+        assertEquals("2", vm.state.value.paymentMethodId)
     }
 }
