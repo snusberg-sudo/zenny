@@ -1,5 +1,7 @@
 package com.faceentry.zenny.ui.category
 
+import com.faceentry.zenny.testing.bodyText
+import com.faceentry.zenny.data.domain.TransactionType
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
@@ -71,7 +73,7 @@ class CategoryViewModelTest : MainDispatcherTest() {
         assertNull(draft.id)
         assertTrue(draft.isNew)
         assertEquals(0xFFE4572EL, draft.colorArgb)
-        assertEquals(CategoryIconOptions.first(), draft.iconName)
+        assertEquals(categoryIconOptions(TransactionType.Expense).first(), draft.iconName)
         assertEquals("", vm.draftName.text.toString())
     }
 
@@ -194,5 +196,29 @@ class CategoryViewModelTest : MainDispatcherTest() {
         vm.onNameEdited()
 
         assertNull(vm.state.value.saveError)
+    }
+
+    @Test
+    fun `the income tab lists income categories and new ones are income`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded) { request ->
+            if (request.method == HttpMethod.Post) json("""{"data":${categoryJson(9, "Bonus", type = "income")}}""", HttpStatusCode.Created)
+            else json(listJson(categoryJson(1, "Food"), categoryJson(2, "Salary", icon = "work", type = "income")))
+        }
+        vm.state.awaitState { it.categories.isNotEmpty() && !it.loading }
+
+        vm.selectType(TransactionType.Income)
+        assertEquals(listOf("Salary"), vm.state.value.categories.map { it.name })
+
+        vm.startNew()
+        val draft = assertNotNull(vm.state.value.draft)
+        assertEquals(TransactionType.Income, draft.type)
+        assertEquals(categoryIconOptions(TransactionType.Income).first(), draft.iconName)
+
+        vm.draftName.setTextAndPlaceCursorAtEnd("Bonus")
+        vm.save()
+        vm.state.awaitState { it.draft == null }
+        assertTrue(""""type":"income"""" in recorded.last.bodyText(), recorded.last.bodyText())
+        assertEquals(listOf("Salary", "Bonus"), vm.state.value.categories.map { it.name })
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.ui.category.categoryIcon
 import com.faceentry.zenny.ui.category.composeColor
 import com.faceentry.zenny.ui.category.tint
@@ -129,7 +130,7 @@ fun StatsScreen(
         when {
             state.loading || stats == null -> StatsSkeleton()
 
-            !state.hasExpenses && state.error != null -> LoadError(state.error, onRetry)
+            !state.hasTransactions && state.error != null -> LoadError(state.error, onRetry)
 
             else -> PullToRefreshBox(
                 isRefreshing = state.refreshing,
@@ -555,9 +556,9 @@ private fun StatsSkeleton() {
     }
 }
 
-private val previewGroceries = Category("2", "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
-private val previewFood = Category("1", "Food & Dining", 0xFFE4572E, "restaurant", isDefault = true, sortOrder = 0)
-private val previewTransport = Category("3", "Transport", 0xFF3C7DD9, "train", isDefault = true, sortOrder = 2)
+private val previewGroceries = Category("2", TransactionType.Expense, "Groceries", 0xFF2F9E5B, "shopping_basket", isDefault = true, sortOrder = 1)
+private val previewFood = Category("1", TransactionType.Expense, "Food & Dining", 0xFFE4572E, "restaurant", isDefault = true, sortOrder = 0)
+private val previewTransport = Category("3", TransactionType.Expense, "Transport", 0xFF3C7DD9, "train", isDefault = true, sortOrder = 2)
 
 private val previewState = StatsUiState(
     month = LocalDate(2026, 9, 1),
@@ -577,7 +578,7 @@ private val previewState = StatsUiState(
         MonthTotal(LocalDate(2026, 4 + i, 1), total)
     },
     canGoBack = true,
-    hasExpenses = true
+    hasTransactions = true
 )
 
 @Preview

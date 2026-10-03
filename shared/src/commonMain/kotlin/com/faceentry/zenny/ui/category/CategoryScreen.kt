@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
+import com.faceentry.zenny.ui.components.SegmentedControl
+import com.faceentry.zenny.ui.components.transactionTypeSegments
 import com.faceentry.zenny.ui.components.DetailHeader
 import com.faceentry.zenny.ui.components.LoadError
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -50,6 +53,7 @@ import zenny.shared.generated.resources.ic_chevron_right
 fun CategoryScreen(
     state: CategoriesUiState,
     onBack: () -> Unit,
+    onSelectType: (TransactionType) -> Unit,
     onAdd: () -> Unit,
     onEdit: (Category) -> Unit,
     onRetry: () -> Unit,
@@ -64,6 +68,12 @@ fun CategoryScreen(
             addDescription = stringResource(Res.string.category_add),
             onBack = onBack,
             onAdd = onAdd
+        )
+        SegmentedControl(
+            segments = transactionTypeSegments(),
+            selected = state.type,
+            onSelect = onSelectType,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
         )
 
         when {

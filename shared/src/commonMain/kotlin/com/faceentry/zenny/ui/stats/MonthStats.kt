@@ -2,7 +2,7 @@ package com.faceentry.zenny.ui.stats
 
 import androidx.compose.runtime.Immutable
 import com.faceentry.zenny.data.domain.Category
-import com.faceentry.zenny.data.domain.Expense
+import com.faceentry.zenny.data.domain.Transaction
 import com.faceentry.zenny.ui.home.CategoryShare
 import com.faceentry.zenny.ui.home.categoryShares
 import com.faceentry.zenny.ui.home.percentOf
@@ -35,15 +35,15 @@ data class MonthStats(
     val changePercent: Int?
 )
 
-internal fun monthStats(expenses: List<Expense>, categories: List<Category>, month: LocalDate, today: LocalDate): MonthStats {
+internal fun monthStats(transactions: List<Transaction>, categories: List<Category>, month: LocalDate, today: LocalDate): MonthStats {
     val start = month.monthStart()
-    val inMonth = expenses.filter { it.spentOn.monthStart() == start }
+    val inMonth = transactions.filter { it.occurredOn.monthStart() == start }
     val total = inMonth.sumOf { it.amountYen }
 
     // The current month is only partly over: compare it with last month up to the same day, as Home does.
     val previousStart = start.minus(1, DateTimeUnit.MONTH)
     val previousEnd = if (start == today.monthStart()) today.minus(1, DateTimeUnit.MONTH) else start.minus(1, DateTimeUnit.DAY)
-    val previous = expenses.filter { it.spentOn in previousStart..previousEnd }.sumOf { it.amountYen }
+    val previous = transactions.filter { it.occurredOn in previousStart..previousEnd }.sumOf { it.amountYen }
 
     return MonthStats(
         month = start,
@@ -56,8 +56,8 @@ internal fun monthStats(expenses: List<Expense>, categories: List<Category>, mon
 }
 
 /** Totals for the [count] months ending with [lastMonth], oldest first. */
-internal fun monthTotals(expenses: List<Expense>, lastMonth: LocalDate, count: Int): List<MonthTotal> {
-    val byMonth = expenses.groupBy { it.spentOn.monthStart() }.mapValues { (_, list) -> list.sumOf { it.amountYen } }
+internal fun monthTotals(transactions: List<Transaction>, lastMonth: LocalDate, count: Int): List<MonthTotal> {
+    val byMonth = transactions.groupBy { it.occurredOn.monthStart() }.mapValues { (_, list) -> list.sumOf { it.amountYen } }
     val last = lastMonth.monthStart()
     return (count - 1 downTo 0).map { back ->
         val month = last.minus(back, DateTimeUnit.MONTH)

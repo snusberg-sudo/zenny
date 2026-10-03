@@ -57,7 +57,7 @@ class ZennyApiTest {
     fun `client errors keep the status and body`() = runTest {
         val api = testApi { json("""{"message":"The name field is required."}""", HttpStatusCode.UnprocessableEntity) }
 
-        val error = api.createCategory(CreateCategoryDto(name = "")).failure()
+        val error = api.createCategory(CreateCategoryDto(type = "expense", name = "")).failure()
 
         assertIs<ZennyError.Http>(error)
         assertEquals(422, error.status)
@@ -68,7 +68,7 @@ class ZennyApiTest {
     fun `server errors keep the status`() = runTest {
         val api = testApi { json("{}", HttpStatusCode.ServiceUnavailable) }
 
-        assertEquals(503, (api.createCategory(CreateCategoryDto(name = "x")).failure() as ZennyError.Http).status)
+        assertEquals(503, (api.createCategory(CreateCategoryDto(type = "expense", name = "x")).failure() as ZennyError.Http).status)
     }
 
     @Test
@@ -85,7 +85,7 @@ class ZennyApiTest {
             json("""{"message":"Category Created SuccessFully","data":${categoryJson(9, "Pets", "#A94FC9", "pets", 4)}}""", HttpStatusCode.Created)
         }
 
-        val created = api.createCategory(CreateCategoryDto("Pets", "#A94FC9", "pets", sortOrder = 4)).success()
+        val created = api.createCategory(CreateCategoryDto("expense", "Pets", "#A94FC9", "pets", sortOrder = 4)).success()
 
         assertEquals(HttpMethod.Post, recorded.last.method)
         assertEquals("/api/categories", recorded.last.url.encodedPath)

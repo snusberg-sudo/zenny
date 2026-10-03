@@ -129,14 +129,19 @@ fun PaymentMethodEditSheet(
             )
 
             SheetLabel(stringResource(Res.string.payment_method_edit_type))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaymentType.entries.forEach { type ->
-                    TypeOption(
-                        type = type,
-                        selected = type == draft.type,
-                        onSelect = { onTypeChange(type) },
-                        modifier = Modifier.weight(1f)
-                    )
+            // Six types: two rows of three keeps each label on one line.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PaymentType.entries.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { type ->
+                            TypeOption(
+                                type = type,
+                                selected = type == draft.type,
+                                onSelect = { onTypeChange(type) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 

@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyError
 import com.faceentry.zenny.testing.RecordedRequests
@@ -72,7 +73,7 @@ class CategoryRepositoryTest {
         }
         repo.refresh()
 
-        val result = repo.create("Pets", 0xFFA94FC9L, "pets")
+        val result = repo.create(TransactionType.Expense, "Pets", 0xFFA94FC9L, "pets")
 
         assertIs<ApiResult.Success<*>>(result)
         assertTrue("\"sort_order\":2" in recorded.last.bodyText(), recorded.last.bodyText())
@@ -84,7 +85,7 @@ class CategoryRepositoryTest {
         val recorded = RecordedRequests()
         val repo = repository(recorded) { json("""{"data":${categoryJson(1, "Food", sortOrder = 0)}}""", HttpStatusCode.Created) }
 
-        repo.create("Food", 0xFFE4572EL, "restaurant")
+        repo.create(TransactionType.Expense, "Food", 0xFFE4572EL, "restaurant")
 
         assertTrue("\"sort_order\":0" in recorded.last.bodyText(), recorded.last.bodyText())
     }
@@ -96,7 +97,7 @@ class CategoryRepositoryTest {
         }
         repo.refresh()
 
-        val result = repo.create("", 0xFFE4572EL, "restaurant")
+        val result = repo.create(TransactionType.Expense, "", 0xFFE4572EL, "restaurant")
 
         assertEquals(422, ((result as ApiResult.Failure).error as ZennyError.Http).status)
         assertEquals(2, repo.categories.value.size)

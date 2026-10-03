@@ -21,10 +21,10 @@
     <string name="err_generic">Something went wrong. Try again</string>
     <string name="action_retry">Retry</string>
     <string name="tab_home">Home</string>
-    <string name="tab_expenses">Expenses</string>
+    <string name="tab_activity">Activity</string>
     <string name="tab_stats">Stats</string>
     <string name="tab_settings">Settings</string>
-    <string name="action_add_expense">Add expense</string>
+    <string name="action_add_transaction">Add transaction</string>
     <string name="settings_title">Settings</string>
 
     <string name="settings_your_data">YOUR DATA</string>
@@ -121,25 +121,25 @@
     <string name="expense_err_payment">Pick a payment method</string>
     <string name="expense_edit_title">Edit expense</string>
     <string name="expense_save_changes">Save changes</string>
-    <string name="expense_not_found">This expense no longer exists</string>
+    <string name="transaction_not_found">This transaction no longer exists</string>
     <string name="keypad_done">Done</string>
     <string name="keypad_backspace">Delete digit</string>
     <string name="action_close">Close</string>
     <string name="action_ok">OK</string>
 
     <!-- Expense list -->
-    <string name="expenses_title">Expenses</string>
-    <string name="expenses_search">Search merchant, memo or category</string>
-    <string name="expenses_untitled">Expense</string>
-    <string name="expenses_footer_one">1 expense · ¥%1$s</string>
-    <string name="expenses_footer_many">%1$d expenses · ¥%2$s</string>
-    <string name="expenses_empty_title">No expenses to show</string>
-    <string name="expenses_empty_body">Once you log something it will appear here, grouped by day and searchable by merchant or memo.</string>
-    <string name="expenses_empty_add">Add an expense</string>
-    <string name="expenses_no_matches">Nothing matches “%1$s”</string>
-    <string name="expenses_no_filter_matches">No expenses match these filters</string>
-    <string name="expenses_filters">Filters</string>
-    <string name="expenses_filters_active">Filters, %1$d active</string>
+    <string name="transactions_title">Activity</string>
+    <string name="transactions_search">Search merchant, payer, memo or category</string>
+    <string name="transactions_untitled">Expense</string>
+    <string name="transactions_footer_one">1 expense · ¥%1$s</string>
+    <string name="transactions_footer_many">%1$d expenses · ¥%2$s</string>
+    <string name="transactions_empty_title">Nothing to show yet</string>
+    <string name="transactions_empty_body">Expenses and income you log appear here, grouped by day and searchable by merchant, payer or memo.</string>
+    <string name="transactions_empty_add">Add a transaction</string>
+    <string name="transactions_no_matches">Nothing matches “%1$s”</string>
+    <string name="transactions_no_filter_matches">Nothing matches these filters</string>
+    <string name="transactions_filters">Filters</string>
+    <string name="transactions_filters_active">Filters, %1$d active</string>
 
     <!-- Expense filter sheet -->
     <string name="filter_title">Filter</string>
@@ -159,8 +159,8 @@
     <string name="filter_amount_between">¥%1$s–¥%2$s</string>
     <string name="filter_amount_min">¥%1$s or more</string>
     <string name="filter_amount_max">Up to ¥%1$s</string>
-    <string name="filter_show_one">Show 1 expense</string>
-    <string name="filter_show_many">Show %1$d expenses</string>
+    <string name="filter_show_one">Show 1 result</string>
+    <string name="filter_show_many">Show %1$d results</string>
     <string name="filter_remove">Remove filter: %1$s</string>
 
     <!-- Home -->
@@ -175,7 +175,7 @@
     <string name="home_where_it_went">Where it went</string>
     <string name="home_everything_else">Everything else</string>
     <string name="home_recent">Recent</string>
-    <string name="home_all_expenses">All expenses</string>
+    <string name="home_see_all">See all</string>
     <string name="home_empty_title">Nothing logged yet</string>
     <string name="home_empty_body">%1$s starts at ¥0. Add an expense and Zenny will keep the running total for you.</string>
     <string name="home_empty_add">Add first expense</string>
@@ -199,16 +199,41 @@
     <string name="stats_empty_month">Nothing spent in %1$s.</string>
 
     <!-- Expense detail -->
-    <string name="expense_detail_payment">Payment method</string>
-    <string name="expense_detail_date">Date</string>
-    <string name="expense_detail_merchant">Merchant</string>
-    <string name="expense_detail_memo">Memo</string>
-    <string name="expense_detail_none">—</string>
-    <string name="expense_detail_unknown">Removed</string>
-    <string name="expense_detail_amount">¥%1$s</string>
+    <string name="transaction_detail_payment">Payment method</string>
+    <string name="transaction_detail_date">Date</string>
+    <string name="transaction_detail_merchant">Merchant</string>
+    <string name="transaction_detail_memo">Memo</string>
+    <string name="transaction_detail_none">—</string>
+    <string name="transaction_detail_unknown">Removed</string>
+    <string name="transaction_detail_amount">¥%1$s</string>
     <string name="action_edit">Edit</string>
     <string name="action_delete">Delete</string>
     <string name="expense_delete_title">Delete this expense?</string>
     <string name="expense_delete_body">It will be removed from your history and totals. This can’t be undone.</string>
     <string name="expense_deleting">Deleting…</string>
+
+    <!-- Income -->
+    <string name="payment_type_bank">Bank</string>
+    <string name="transaction_kind_expense">Expense</string>
+    <string name="transaction_kind_income">Income</string>
+    <string name="transactions_kind_all">All</string>
+    <string name="transactions_kind_expenses">Expenses</string>
+    <string name="transactions_untitled_income">Income</string>
+    <string name="transactions_footer_income_one">1 income entry · +¥%1$s</string>
+    <string name="transactions_footer_income_many">%1$d income entries · +¥%2$s</string>
+    <string name="transactions_footer_mixed">%1$d entries · +¥%2$s in · ¥%3$s out</string>
+    <string name="transactions_day_mixed">+¥%1$s · ¥%2$s</string>
+    <string name="income_add_title">Add income</string>
+    <string name="income_edit_title">Edit income</string>
+    <string name="income_save">Save income</string>
+    <string name="income_amount_spoken">Income ¥%1$s</string>
+    <string name="income_from">FROM</string>
+    <string name="income_from_placeholder">e.g. employer or client</string>
+    <string name="income_received_in">Received in</string>
+    <string name="income_no_categories">No income categories yet. Add one in Settings.</string>
+    <string name="income_delete_title">Delete this income?</string>
+    <string name="transaction_detail_received_in">Received in</string>
+    <string name="transaction_detail_from">From</string>
+    <string name="categories_kind_expense">Expense</string>
+    <string name="categories_kind_income">Income</string>
 </resources>

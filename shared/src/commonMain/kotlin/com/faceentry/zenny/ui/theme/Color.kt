@@ -49,6 +49,12 @@ object ZennyPalette {
     val IndigoOnContainerDark = Color(0xFFE3E1FF)
     val IndigoSoftDark = Color(0xFF1B1B3C)
 
+    // Income (--inc / --incsoft): money in, independent of the accent
+    val IncomeLight = Color(0xFF1E7A4C)
+    val IncomeSoftLight = Color(0xFFE4F3EA)
+    val IncomeDark = Color(0xFF86D9A8)
+    val IncomeSoftDark = Color(0xFF16291F)
+
     // Toast / inverse surface
     val InverseSurfaceLight = Color(0xFF20302D)
     val InverseOnSurfaceLight = Color(0xFFFFFFFF)
@@ -94,6 +100,10 @@ data class ZennyColors(
     val onPrimaryContainer: Color,
     /** --prisoft: faintest primary wash (tonal buttons, selected rows). */
     val primarySoft: Color,
+    /** --inc: income amounts and the Income side of a type toggle. */
+    val income: Color,
+    /** --incsoft: wash behind income actions. */
+    val incomeSoft: Color,
     val error: Color,
     val onError: Color,
     val scrim: Color,
@@ -116,6 +126,8 @@ fun zennyLightColors(accent: ZennyAccent = ZennyAccent.Teal): ZennyColors = Zenn
     primaryContainer = if (accent == ZennyAccent.Teal) ZennyPalette.TealContainerLight else ZennyPalette.IndigoContainerLight,
     onPrimaryContainer = if (accent == ZennyAccent.Teal) ZennyPalette.TealOnContainerLight else ZennyPalette.IndigoOnContainerLight,
     primarySoft = if (accent == ZennyAccent.Teal) ZennyPalette.TealSoftLight else ZennyPalette.IndigoSoftLight,
+    income = ZennyPalette.IncomeLight,
+    incomeSoft = ZennyPalette.IncomeSoftLight,
     error = ZennyPalette.ErrorLight,
     onError = ZennyPalette.OnErrorLight,
     scrim = ZennyPalette.ScrimLight,
@@ -138,6 +150,8 @@ fun zennyDarkColors(accent: ZennyAccent = ZennyAccent.Teal): ZennyColors = Zenny
     primaryContainer = if (accent == ZennyAccent.Teal) ZennyPalette.TealContainerDark else ZennyPalette.IndigoContainerDark,
     onPrimaryContainer = if (accent == ZennyAccent.Teal) ZennyPalette.TealOnContainerDark else ZennyPalette.IndigoOnContainerDark,
     primarySoft = if (accent == ZennyAccent.Teal) ZennyPalette.TealSoftDark else ZennyPalette.IndigoSoftDark,
+    income = ZennyPalette.IncomeDark,
+    incomeSoft = ZennyPalette.IncomeSoftDark,
     error = ZennyPalette.ErrorDark,
     onError = ZennyPalette.OnErrorDark,
     scrim = ZennyPalette.ScrimDark,

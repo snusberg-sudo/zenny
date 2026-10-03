@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.faceentry.zenny.data.remote.errorOrNull
 import com.faceentry.zenny.data.remote.toMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
-import com.faceentry.zenny.data.repository.ExpenseRepository
+import com.faceentry.zenny.data.repository.TransactionRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,11 +28,11 @@ data class StatsUiState(
     val stats: MonthStats? = null,
     /** The last [TREND_MONTHS] months, ending with the current one. */
     val trend: List<MonthTotal> = emptyList(),
-    /** Months go back to the first with an expense (or the start of the trend chart) and up to the current one. */
+    /** Months go back to the first with spending (or the start of the trend chart) and up to the current one. */
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     /** False when nothing has been logged at all. */
-    val hasExpenses: Boolean = false,
+    val hasTransactions: Boolean = false,
     val loading: Boolean = false,
     val refreshing: Boolean = false,
     val error: StringResource? = null
@@ -42,7 +42,7 @@ data class StatsUiState(
 const val TREND_MONTHS = 6
 
 class StatsViewModel(
-    private val expenses: ExpenseRepository,
+    private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
     /** Read on every rebuild: Stats outlives tab switches, and may outlive the month. */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
@@ -52,7 +52,7 @@ class StatsViewModel(
 
     init {
         viewModelScope.launch {
-            merge(expenses.expenses, categories.categories).collect { _state.update { it.rebuilt() } }
+            merge(transactions.transactions, categories.categories).collect { _state.update { it.rebuilt() } }
         }
         load(force = false)
     }
@@ -72,10 +72,10 @@ class StatsViewModel(
         val current = _state.value
         if (current.loading || current.refreshing) return
 
-        _state.update { it.copy(loading = expenses.expenses.value.isEmpty() && !pulled, refreshing = pulled, error = null) }
+        _state.update { it.copy(loading = transactions.transactions.value.isEmpty() && !pulled, refreshing = pulled, error = null) }
         viewModelScope.launch {
             val error = listOf(
-                async { expenses.refresh(force) },
+                async { transactions.refresh(force) },
                 async { categories.refresh(force) }
             ).awaitAll().firstNotNullOfOrNull { it.errorOrNull() }
             _state.update { it.rebuilt().copy(loading = false, refreshing = false, error = error?.toMessage()) }
@@ -83,22 +83,24 @@ class StatsViewModel(
     }
 
     private fun StatsUiState.rebuilt(): StatsUiState {
-        val all = expenses.expenses.value
+        val all = transactions.transactions.value
+        // Stats shows spending; income doesn't count towards any of it.
+        val spending = all.filterNot { it.isIncome }
         val day = today()
         val currentMonth = day.monthStart()
-        val trend = monthTotals(all, currentMonth, TREND_MONTHS)
+        val trend = monthTotals(spending, currentMonth, TREND_MONTHS)
         // Every bar in the chart can be picked, even the empty months before the first expense.
-        val firstMonth = minOf(all.minOfOrNull { it.spentOn }?.monthStart() ?: currentMonth, trend.first().month)
+        val firstMonth = minOf(spending.minOfOrNull { it.occurredOn }?.monthStart() ?: currentMonth, trend.first().month)
         // A month left over from before a list was emptied, say, is pulled back into range.
         val shown = month.coerceIn(firstMonth, currentMonth)
 
         return copy(
             month = shown,
-            stats = monthStats(all, categories.categories.value, shown, day),
+            stats = monthStats(spending, categories.categories.value, shown, day),
             trend = trend,
             canGoBack = shown > firstMonth,
             canGoForward = shown < currentMonth,
-            hasExpenses = all.isNotEmpty()
+            hasTransactions = all.isNotEmpty()
         )
     }
 }

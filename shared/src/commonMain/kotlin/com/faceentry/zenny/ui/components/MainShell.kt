@@ -40,15 +40,15 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.Categories
-import com.faceentry.zenny.navigation.ExpenseDetail
-import com.faceentry.zenny.navigation.Expenses
+import com.faceentry.zenny.navigation.TransactionDetail
+import com.faceentry.zenny.navigation.Transactions
 import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.PaymentMethods
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.navigation.ZennyNavConfig
-import com.faceentry.zenny.ui.expense.ExpenseListRoute
+import com.faceentry.zenny.ui.transaction.TransactionListRoute
 import com.faceentry.zenny.ui.home.HomeRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.stats.StatsRoute
@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.action_add_expense
+import zenny.shared.generated.resources.action_add_transaction
 import zenny.shared.generated.resources.ic_add
 import zenny.shared.generated.resources.ic_home
 import zenny.shared.generated.resources.ic_home_filled
@@ -67,7 +67,7 @@ import zenny.shared.generated.resources.ic_receipt_long
 import zenny.shared.generated.resources.ic_receipt_long_filled
 import zenny.shared.generated.resources.ic_settings
 import zenny.shared.generated.resources.ic_settings_filled
-import zenny.shared.generated.resources.tab_expenses
+import zenny.shared.generated.resources.tab_activity
 import zenny.shared.generated.resources.tab_home
 import zenny.shared.generated.resources.tab_settings
 import zenny.shared.generated.resources.tab_stats
@@ -75,7 +75,7 @@ import zenny.shared.generated.resources.tab_stats
 @Composable
 fun MainShellPortal(
     rootBackStack: MutableList<NavKey>,
-    onAddExpense: () -> Unit
+    onAddTransaction: () -> Unit
 ) {
     val tabs = rememberNavBackStack(ZennyNavConfig, Home)
     val current = tabs.lastOrNull() ?: Home
@@ -88,7 +88,7 @@ fun MainShellPortal(
             ZennyNavBar(
                 current = current,
                 onSelect = { tab -> if (tab != current) tabs.apply { clear(); add(tab) } },
-                onAdd = onAddExpense
+                onAdd = onAddTransaction
             )
         }
     ) { padding ->
@@ -102,16 +102,16 @@ fun MainShellPortal(
             entryProvider = entryProvider {
                 entry<Home> {
                     HomeRoute(
-                        onAdd = onAddExpense,
-                        onOpen = { id -> rootBackStack.add(ExpenseDetail(id)) },
-                        onSeeAllExpenses = { tabs.apply { clear(); add(Expenses) } }
+                        onAdd = onAddTransaction,
+                        onOpen = { id -> rootBackStack.add(TransactionDetail(id)) },
+                        onSeeAllTransactions = { tabs.apply { clear(); add(Transactions) } }
                     )
                 }
-                entry<Expenses> {
-                    ExpenseListRoute(
-                        onAdd = onAddExpense,
+                entry<Transactions> {
+                    TransactionListRoute(
+                        onAdd = onAddTransaction,
                         // Detail covers the bottom bar, so it lives on the root stack.
-                        onOpen = { id -> rootBackStack.add(ExpenseDetail(id)) }
+                        onOpen = { id -> rootBackStack.add(TransactionDetail(id)) }
                     )
                 }
                 entry<Stats> { StatsRoute() }
@@ -158,8 +158,8 @@ fun ZennyNavBar(
         ) {
             NavTab(Home, Res.drawable.ic_home, Res.drawable.ic_home_filled,
                 stringResource(Res.string.tab_home), current, onSelect, Modifier.weight(1f))
-            NavTab(Expenses, Res.drawable.ic_receipt_long, Res.drawable.ic_receipt_long_filled,
-                stringResource(Res.string.tab_expenses), current, onSelect, Modifier.weight(1f))
+            NavTab(Transactions, Res.drawable.ic_receipt_long, Res.drawable.ic_receipt_long_filled,
+                stringResource(Res.string.tab_activity), current, onSelect, Modifier.weight(1f))
 
             Spacer(Modifier.width(66.dp))
 
@@ -185,7 +185,7 @@ fun ZennyNavBar(
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_add),
-                contentDescription = stringResource(Res.string.action_add_expense),
+                contentDescription = stringResource(Res.string.action_add_transaction),
                 tint = colors.background,
                 modifier = Modifier.size(30.dp)
             )

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.faceentry.zenny.data.domain.Category
+import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.errorOrNull
 import com.faceentry.zenny.data.remote.map
@@ -26,6 +27,7 @@ import zenny.shared.generated.resources.category_err_name
 @Immutable
 data class CategoryDraft(
     val id: String?,
+    val type: TransactionType,
     val colorArgb: Long,
     val iconName: String
 ) {
@@ -34,8 +36,11 @@ data class CategoryDraft(
 
 @Immutable
 data class CategoriesUiState(
+    /** Which list is shown; new categories get this type. */
+    val type: TransactionType = TransactionType.Expense,
+    /** Only [type]'s categories. */
     val categories: List<Category> = emptyList(),
-    /** Expenses this month per category id. Empty until an expense repository exists. */
+    /** Transactions this month per category id. Empty until a transaction repository exists. */
     val usageCounts: Map<String, Int> = emptyMap(),
     val loading: Boolean = false,
     val error: StringResource? = null,
@@ -55,7 +60,7 @@ class CategoryViewModel(
     init {
         viewModelScope.launch {
             repository.categories.collect { list ->
-                _state.update { it.copy(categories = list) }
+                _state.update { it.copy(categories = list.filter { c -> c.type == it.type }) }
             }
         }
         refresh(force = false)
@@ -71,11 +76,15 @@ class CategoryViewModel(
         }
     }
 
+    fun selectType(type: TransactionType) = _state.update { state ->
+        state.copy(type = type, categories = repository.categories.value.filter { it.type == type })
+    }
+
     fun startEdit(category: Category) {
         draftName.setTextAndPlaceCursorAtEnd(category.name)
         _state.update {
             it.copy(
-                draft = CategoryDraft(category.id, category.colorArgb, category.iconName),
+                draft = CategoryDraft(category.id, category.type, category.colorArgb, category.iconName),
                 saveError = null
             )
         }
@@ -87,8 +96,9 @@ class CategoryViewModel(
             it.copy(
                 draft = CategoryDraft(
                     id = null,
+                    type = it.type,
                     colorArgb = CategorySwatches.all.first().toArgbLong(),
-                    iconName = CategoryIconOptions.first()
+                    iconName = categoryIconOptions(it.type).first()
                 ),
                 saveError = null
             )
@@ -126,7 +136,7 @@ class CategoryViewModel(
         _state.update { it.copy(saving = true, saveError = null) }
         viewModelScope.launch {
             val result = if (draft.id == null) {
-                repository.create(name, draft.colorArgb, draft.iconName).map { }
+                repository.create(draft.type, name, draft.colorArgb, draft.iconName).map { }
             } else {
                 repository.update(draft.id, name, draft.colorArgb, draft.iconName)
             }

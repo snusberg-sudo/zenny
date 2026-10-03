@@ -31,6 +31,8 @@ data class SignInResponseDto(
 @Serializable
 data class CategoryDto(
     val id: String,
+    /** `"expense"` or `"income"`; absent from a backend that only knows expenses. */
+    val type: String? = null,
     val name: String,
     val color: String,
     val icon: String? = null,
@@ -46,6 +48,7 @@ data class DataEnvelope<T>(
 
 @Serializable
 data class CreateCategoryDto(
+    val type: String,
     val name: String,
     val color: String? = null,
     val icon: String? = null,
@@ -101,6 +104,8 @@ data class UpdatePaymentMethodDto(
 @Serializable
 data class ExpenseDto(
     val id: String,
+    /** `"expense"` or `"income"`; absent from a backend that only knows expenses. */
+    val type: String? = null,
     val amount: String,
     @SerialName("category_id") val categoryId: String,
     @SerialName("payment_method_id") val paymentMethodId: String,
@@ -112,6 +117,7 @@ data class ExpenseDto(
 
 @Serializable
 data class CreateExpenseDto(
+    val type: String,
     /** Whole yen; JPY has no minor unit. */
     val amount: Long,
     @SerialName("category_id") val categoryId: String,
@@ -123,7 +129,10 @@ data class CreateExpenseDto(
     // No currency: the column defaults to JPY, the only currency the app supports.
 )
 
-/** Only changed fields are sent. An empty [merchantName] or [memo] clears it; `null` leaves it alone. */
+/**
+ * Only changed fields are sent. An empty [merchantName] or [memo] clears it; `null` leaves it alone.
+ * No `type`: it is fixed once saved.
+ */
 @Serializable
 data class UpdateExpenseDto(
     val amount: Long? = null,

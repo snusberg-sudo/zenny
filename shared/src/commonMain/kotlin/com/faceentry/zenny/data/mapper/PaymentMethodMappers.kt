@@ -13,7 +13,7 @@ fun PaymentMethodDto.toDomain(): PaymentMethod = PaymentMethod(
     isDefault = isDefault
 )
 
-/** Deactivated methods stay on the server because old expenses point at them; they aren't listed. */
+/** Deactivated methods stay on the server because old transactions point at them; they aren't listed. */
 fun List<PaymentMethodDto>.toDomain(): List<PaymentMethod> =
     filter { it.isActive }.map { it.toDomain() }
 

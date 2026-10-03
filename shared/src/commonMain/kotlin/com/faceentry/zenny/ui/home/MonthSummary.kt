@@ -2,7 +2,7 @@ package com.faceentry.zenny.ui.home
 
 import androidx.compose.runtime.Immutable
 import com.faceentry.zenny.data.domain.Category
-import com.faceentry.zenny.data.domain.Expense
+import com.faceentry.zenny.data.domain.Transaction
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -35,14 +35,14 @@ data class MonthSummary(
 /** How many categories get their own bar; the rest share one. */
 internal const val TOP_CATEGORIES = 5
 
-internal fun summarizeMonth(expenses: List<Expense>, categories: List<Category>, today: LocalDate): MonthSummary {
-    val thisMonth = expenses.filter { it.spentOn.year == today.year && it.spentOn.month == today.month }
+internal fun summarizeMonth(transactions: List<Transaction>, categories: List<Category>, today: LocalDate): MonthSummary {
+    val thisMonth = transactions.filter { it.occurredOn.year == today.year && it.occurredOn.month == today.month }
     val total = thisMonth.sumOf { it.amountYen }
 
     // Same day last month, clamped to its length: on Mar 31, February up to the 28th (or 29th).
     val previousEnd = today.minus(1, DateTimeUnit.MONTH)
     val previousStart = LocalDate(previousEnd.year, previousEnd.month, 1)
-    val previous = expenses.filter { it.spentOn in previousStart..previousEnd }.sumOf { it.amountYen }
+    val previous = transactions.filter { it.occurredOn in previousStart..previousEnd }.sumOf { it.amountYen }
 
     val shares = categoryShares(thisMonth, categories, top = TOP_CATEGORIES)
 
@@ -58,13 +58,13 @@ internal fun summarizeMonth(expenses: List<Expense>, categories: List<Category>,
 }
 
 /**
- * [expenses] totalled by category, largest first. Past the first [top] categories the rest share one
+ * [transactions] totalled by category, largest first. Past the first [top] categories the rest share one
  * bar with a null category; so does spending in a since-deleted category, which has no name or colour.
  */
-internal fun categoryShares(expenses: List<Expense>, categories: List<Category>, top: Int = Int.MAX_VALUE): List<CategoryShare> {
-    val total = expenses.sumOf { it.amountYen }
+internal fun categoryShares(transactions: List<Transaction>, categories: List<Category>, top: Int = Int.MAX_VALUE): List<CategoryShare> {
+    val total = transactions.sumOf { it.amountYen }
     val categoriesById = categories.associateBy { it.id }
-    val byCategory = expenses
+    val byCategory = transactions
         .groupBy { categoriesById[it.categoryId] }
         .mapValues { (_, list) -> list.sumOf { it.amountYen } }
     val ranked = byCategory.filterKeys { it != null }.toList().sortedByDescending { it.second }

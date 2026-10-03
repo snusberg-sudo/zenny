@@ -10,7 +10,7 @@ import com.faceentry.zenny.LocalAppContainer
 fun StatsRoute() {
     val container = LocalAppContainer.current
     val viewModel: StatsViewModel = viewModel {
-        StatsViewModel(container.expenseRepository, container.categoryRepository)
+        StatsViewModel(container.transactionRepository, container.categoryRepository)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
