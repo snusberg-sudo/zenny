@@ -109,6 +109,10 @@ in `Info.plist` (and only runs in a language the bundle declares). Add every new
   never a `LocalDate.Format` in a screen: Japanese isn't translated month names but a different shape, 2026年9月30日(水).
   `dateStyle()` reads the `date_style` string, so dates always match the language the strings resolved to.
 - Plurals are `_one`/`_many` pairs; Japanese has no plural, so both read the same there.
+- Copy that can wrap to a second line (messages, notes, empty states, dialog bodies) goes through
+  `ui/components/LineBreaks.kt`: `stringResource(…).withJapaneseLineBreaks()`. It adds word joiners so a line never
+  starts with ー, a small kana or 、。 (禁則). On iOS, Compose ignores the text's locale and `LineBreak` strictness, so this
+  is the only thing that stops "カ / ード". Short one-line labels don't need it; English passes through unchanged.
 - iOS strings the OS shows (the camera permission prompt) live in `iosApp/iosApp/<lang>.lproj/InfoPlist.strings`.
 - The Japanese copy hasn't had a native speaker's review yet.
 - Category names are data from the backend, so they stay in whatever language they were created in.
@@ -137,7 +141,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home and Stats ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`) and the receipt reader (`normalizeReceiptText`, `assembleLines`, `parseReceipt`).
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home and Stats ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`), the date formats, Japanese line breaks, and the receipt reader (`normalizeReceiptText`, `assembleLines`, `parseReceipt`).
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use

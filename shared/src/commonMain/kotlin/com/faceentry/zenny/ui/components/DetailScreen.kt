@@ -102,7 +102,7 @@ fun LoadError(message: StringResource, onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(message),
+            text = stringResource(message).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.ui.components.QuantityInput
 import com.faceentry.zenny.ui.components.YenInput
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +131,7 @@ fun ItemsCard(
         ) {
             Icon(painterResource(Res.drawable.ic_info), null, tint = colors.primary, modifier = Modifier.size(17.dp))
             Text(
-                text = stringResource(Res.string.items_note),
+                text = stringResource(Res.string.items_note).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp),
                 color = colors.onSurfaceVariant
             )

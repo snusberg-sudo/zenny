@@ -82,6 +82,7 @@ import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.dayHeading
 import com.faceentry.zenny.ui.components.monthDay
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.payment.label
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -396,8 +397,10 @@ private fun NoMatches(query: String, filtersActive: Boolean, onResetFilters: () 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = if (query.isNotEmpty()) stringResource(Res.string.transactions_no_matches, query)
-            else stringResource(Res.string.transactions_no_filter_matches),
+            text = (
+                if (query.isNotEmpty()) stringResource(Res.string.transactions_no_matches, query)
+                else stringResource(Res.string.transactions_no_filter_matches)
+            ).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -563,7 +566,7 @@ private fun EmptyState(onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(Res.string.transactions_empty_body),
+            text = stringResource(Res.string.transactions_empty_body).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center

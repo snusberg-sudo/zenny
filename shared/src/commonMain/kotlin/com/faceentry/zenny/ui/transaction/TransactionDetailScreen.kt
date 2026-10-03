@@ -52,6 +52,7 @@ import com.faceentry.zenny.ui.components.LoadError
 import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.datetime.LocalDate
@@ -137,7 +138,7 @@ fun TransactionDetailScreen(
             },
             text = {
                 Text(
-                    text = stringResource(Res.string.expense_delete_body),
+                    text = stringResource(Res.string.expense_delete_body).withJapaneseLineBreaks(),
                     style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
                     color = colors.onSurfaceVariant
                 )
@@ -280,7 +281,7 @@ private fun Content(transaction: Transaction, state: TransactionDetailUiState, o
 
         if (state.deleteError != null) {
             Text(
-                text = stringResource(state.deleteError),
+                text = stringResource(state.deleteError).withJapaneseLineBreaks(),
                 style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                 color = colors.error,
                 textAlign = TextAlign.Center,

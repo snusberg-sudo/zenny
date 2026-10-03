@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.ui.components.TextSkeleton
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
 import org.jetbrains.compose.resources.DrawableResource
@@ -212,7 +213,7 @@ fun SettingsScreen(
 
             item {
                 Text(
-                    text = stringResource(Res.string.settings_footer, state.appVersion),
+                    text = stringResource(Res.string.settings_footer, state.appVersion).withJapaneseLineBreaks(),
                     style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                     color = colors.onSurfaceMuted,
                     modifier = Modifier.fillMaxWidth().padding(top = 22.dp),

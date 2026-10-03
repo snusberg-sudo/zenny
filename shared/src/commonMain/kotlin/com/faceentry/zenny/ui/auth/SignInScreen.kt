@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.faceentry.zenny.ui.components.AuthField
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -115,7 +116,7 @@ fun SignInScreen(
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = stringResource(Res.string.login_desc_message),
+            text = stringResource(Res.string.login_desc_message).withJapaneseLineBreaks(),
             style = MaterialTheme.typography.titleSmall,
             color = colors.onSurfaceVariant
         )
@@ -224,7 +225,7 @@ fun SignInScreen(
                         modifier = Modifier.size(17.dp)
                     )
                     Text(
-                        text = stringResource(error.message),
+                        text = stringResource(error.message).withJapaneseLineBreaks(),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.error
                     )

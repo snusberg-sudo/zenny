@@ -55,6 +55,7 @@ import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.monthDay
 import com.faceentry.zenny.ui.components.monthName
 import com.faceentry.zenny.ui.components.groupedDigits
+import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.transaction.TransactionRow
 import com.faceentry.zenny.ui.payment.icon
 import com.faceentry.zenny.ui.payment.label
@@ -262,7 +263,7 @@ private fun ChangeLine(changePercent: Int, previousYen: Long) {
             )
         }
         Text(
-            text = stringResource(Res.string.home_change_vs, previousYen.groupedDigits()),
+            text = stringResource(Res.string.home_change_vs, previousYen.groupedDigits()).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp),
             color = colors.onSurfaceMuted
         )
@@ -531,7 +532,7 @@ private fun Welcome(today: LocalDate, onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(9.dp))
         Text(
-            text = stringResource(Res.string.home_empty_body, today.monthName(dateStyle())),
+            text = stringResource(Res.string.home_empty_body, today.monthName(dateStyle())).withJapaneseLineBreaks(),
             style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center
