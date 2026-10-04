@@ -32,7 +32,7 @@
     <string name="settings_your_data">YOUR DATA</string>
     <string name="settings_categories">Categories</string>
     <string name="settings_payment_methods">Payment methods</string>
-    <string name="settings_recurring">Recurring expenses</string>
+    <string name="settings_recurring">Recurring</string>
 
     <string name="settings_appearance">APPEARANCE</string>
     <string name="settings_theme">Theme</string>
@@ -269,4 +269,52 @@
     <string name="scan_note_nothing">Couldn’t read any text. Try again in better light, or type it in.</string>
     <string name="scan_note_failed">The scanner couldn’t start. Type it in instead.</string>
     <string name="scan_note_dismiss">Dismiss</string>
+
+    <!-- Recurring -->
+    <string name="recurring_title">Recurring</string>
+    <string name="recurring_add">Add recurring</string>
+    <string name="recurring_commitment">MONTHLY COMMITMENT</string>
+    <string name="recurring_active_one">1 active</string>
+    <string name="recurring_active_many">%1$d active</string>
+    <string name="recurring_next_today">%1$s · ¥%2$s due today</string>
+    <string name="recurring_next_in_one">%1$s · ¥%2$s due tomorrow</string>
+    <string name="recurring_next_in_many">%1$s · ¥%2$s due in %3$d days</string>
+    <string name="recurring_due">Due</string>
+    <string name="recurring_due_on">Due %1$s</string>
+    <string name="recurring_due_more">Due %1$s · %2$d more</string>
+    <string name="recurring_log">Log</string>
+    <string name="recurring_log_desc">Log %1$s for %2$s</string>
+    <string name="recurring_section_income">Income</string>
+    <string name="recurring_section_bills">Bills &amp; subscriptions</string>
+    <string name="recurring_section_paused">Paused</string>
+    <string name="recurring_next">next %1$s</string>
+    <string name="recurring_freq_daily">Daily</string>
+    <string name="recurring_freq_weekly">Weekly</string>
+    <string name="recurring_freq_monthly">Monthly</string>
+    <string name="recurring_freq_yearly">Yearly</string>
+    <string name="recurring_empty">Set up your regular bills (rent, Netflix, the gym) and your salary. When one is due, log it here with a tap.</string>
+    <string name="recurring_new_title">New recurring</string>
+    <string name="recurring_edit_title">Edit recurring</string>
+    <string name="recurring_frequency">Frequency</string>
+    <string name="recurring_name">NAME</string>
+    <string name="recurring_name_placeholder_expense">e.g. Netflix</string>
+    <string name="recurring_name_placeholder_income">e.g. Salary</string>
+    <string name="recurring_first_charge">FIRST CHARGE</string>
+    <string name="recurring_first_payment">FIRST PAYMENT</string>
+    <string name="recurring_next_charge">NEXT CHARGE</string>
+    <string name="recurring_next_payment">NEXT PAYMENT</string>
+    <string name="recurring_remind">Remind me 2 days before</string>
+    <string name="recurring_remind_desc">Saved for later; notifications aren’t sent yet</string>
+    <string name="recurring_active">Active</string>
+    <string name="recurring_active_desc">A paused one is never due</string>
+    <string name="recurring_save_expense">Save recurring expense</string>
+    <string name="recurring_save_income">Save recurring income</string>
+    <string name="recurring_err_name">Give it a name</string>
+    <string name="recurring_delete_title">Delete this recurring item?</string>
+    <string name="recurring_delete_body">Transactions already logged from it stay in your history.</string>
+    <string name="home_recurring">Recurring</string>
+    <string name="home_recurring_due_one">1 due · tap to log it</string>
+    <string name="home_recurring_due_many">%1$d due · tap to log them</string>
+    <string name="home_recurring_next">Next: %1$s on %2$s</string>
+    <string name="settings_recurring_summary_none">None yet · rent, subscriptions, salary</string>
 </resources>

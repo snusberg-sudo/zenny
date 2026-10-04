@@ -33,7 +33,7 @@
     <string name="settings_your_data">データ</string>
     <string name="settings_categories">カテゴリ</string>
     <string name="settings_payment_methods">支払い方法</string>
-    <string name="settings_recurring">定期的な支出</string>
+    <string name="settings_recurring">定期的な取引</string>
 
     <string name="settings_appearance">表示</string>
     <string name="settings_theme">テーマ</string>
@@ -270,4 +270,52 @@
     <string name="scan_note_nothing">文字を読み取れませんでした。明るい場所でもう一度試すか、手で入力してください。</string>
     <string name="scan_note_failed">スキャナーを起動できませんでした。手で入力してください。</string>
     <string name="scan_note_dismiss">閉じる</string>
+
+    <!-- Recurring -->
+    <string name="recurring_title">定期的な取引</string>
+    <string name="recurring_add">定期的な取引を追加</string>
+    <string name="recurring_commitment">毎月の固定費</string>
+    <string name="recurring_active_one">1件が有効</string>
+    <string name="recurring_active_many">%1$d件が有効</string>
+    <string name="recurring_next_today">%1$s・¥%2$s 今日が期日</string>
+    <string name="recurring_next_in_one">%1$s・¥%2$s 明日が期日</string>
+    <string name="recurring_next_in_many">%1$s・¥%2$s %3$d日後が期日</string>
+    <string name="recurring_due">記録待ち</string>
+    <string name="recurring_due_on">%1$s分</string>
+    <string name="recurring_due_more">%1$s分・ほか%2$d件</string>
+    <string name="recurring_log">記録</string>
+    <string name="recurring_log_desc">%2$s分の%1$sを記録</string>
+    <string name="recurring_section_income">収入</string>
+    <string name="recurring_section_bills">支払い・サブスク</string>
+    <string name="recurring_section_paused">停止中</string>
+    <string name="recurring_next">次回 %1$s</string>
+    <string name="recurring_freq_daily">毎日</string>
+    <string name="recurring_freq_weekly">毎週</string>
+    <string name="recurring_freq_monthly">毎月</string>
+    <string name="recurring_freq_yearly">毎年</string>
+    <string name="recurring_empty">家賃、Netflix、ジムなどの定期的な支払いや給料を登録しましょう。期日が来たら、ここからワンタップで記録できます。</string>
+    <string name="recurring_new_title">定期的な取引を追加</string>
+    <string name="recurring_edit_title">定期的な取引を編集</string>
+    <string name="recurring_frequency">頻度</string>
+    <string name="recurring_name">名前</string>
+    <string name="recurring_name_placeholder_expense">例: Netflix</string>
+    <string name="recurring_name_placeholder_income">例: 給料</string>
+    <string name="recurring_first_charge">初回の支払日</string>
+    <string name="recurring_first_payment">初回の入金日</string>
+    <string name="recurring_next_charge">次回の支払日</string>
+    <string name="recurring_next_payment">次回の入金日</string>
+    <string name="recurring_remind">2日前に通知する</string>
+    <string name="recurring_remind_desc">設定は保存されます（通知はまだ届きません）</string>
+    <string name="recurring_active">有効</string>
+    <string name="recurring_active_desc">停止中は記録待ちになりません</string>
+    <string name="recurring_save_expense">定期的な支出を保存</string>
+    <string name="recurring_save_income">定期的な収入を保存</string>
+    <string name="recurring_err_name">名前を入力してください</string>
+    <string name="recurring_delete_title">この定期的な取引を削除しますか？</string>
+    <string name="recurring_delete_body">記録済みの取引は履歴に残ります。</string>
+    <string name="home_recurring">定期的な取引</string>
+    <string name="home_recurring_due_one">1件が記録待ち・タップして記録</string>
+    <string name="home_recurring_due_many">%1$d件が記録待ち・タップして記録</string>
+    <string name="home_recurring_next">次回: %2$s %1$s</string>
+    <string name="settings_recurring_summary_none">まだありません・家賃、サブスク、給料</string>
 </resources>

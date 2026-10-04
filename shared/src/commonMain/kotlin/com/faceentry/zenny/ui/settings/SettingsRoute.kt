@@ -18,7 +18,8 @@ fun SettingsRoute(
                 container.authRepository,
                 container.categoryRepository,
                 container.paymentMethodRepository,
-                container.settingsRepository
+                container.settingsRepository,
+                container.recurringRepository
             )
         }
     }

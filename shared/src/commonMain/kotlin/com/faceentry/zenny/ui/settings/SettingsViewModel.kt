@@ -8,6 +8,7 @@ import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.data.repository.RecurringRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,12 @@ data class SettingsUiState(
     val paymentMethodsLoading: Boolean = true,
     /** Names in list order; `null` if they couldn't be loaded, like [categoryCount]. */
     val paymentMethodNames: List<String>? = null,
-    val recurringSummary: String = "",
+    val recurringLoading: Boolean = true,
+    /** Active bills and what they cost a month; `null` if the list couldn't be loaded or is empty. */
+    val recurringCount: Int? = null,
+    val recurringMonthlyYen: Long = 0,
+    /** Nothing set up yet: the row says so instead of "0 active". */
+    val recurringNone: Boolean = false,
     val currencyCode: String = "JPY",
     val monthStartLabel: String = "1st",
     val appVersion: String = "1.0"
@@ -37,7 +43,8 @@ class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val categoryRepository: CategoryRepository,
     private val paymentMethodRepository: PaymentMethodRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val recurringRepository: RecurringRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -67,6 +74,24 @@ class SettingsViewModel(
                 }
             } else {
                 _state.update { it.copy(paymentMethodsLoading = false) }
+            }
+        }
+        viewModelScope.launch {
+            if (recurringRepository.refresh() is ApiResult.Success) {
+                recurringRepository.recurring.collect { list ->
+                    // Bills only, as on the Recurring screen's monthly figure.
+                    val bills = list.filter { rule -> rule.isActive && !rule.isIncome }
+                    _state.update {
+                        it.copy(
+                            recurringLoading = false,
+                            recurringNone = list.isEmpty(),
+                            recurringCount = bills.size,
+                            recurringMonthlyYen = bills.sumOf { rule -> rule.monthlyYen }
+                        )
+                    }
+                }
+            } else {
+                _state.update { it.copy(recurringLoading = false) }
             }
         }
     }

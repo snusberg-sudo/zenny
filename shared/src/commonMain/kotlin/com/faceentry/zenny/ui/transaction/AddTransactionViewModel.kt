@@ -46,6 +46,15 @@ sealed interface AmountKey {
     data object Backspace : AmountKey
 }
 
+/** ¥99,999,999, as in the prototype: well above any personal transaction, and it fits the amount line. */
+internal const val MAX_AMOUNT_DIGITS = 8
+
+/** The keypad's digits after [key]. Leading zeros are meaningless, so 0 and 00 do nothing on an empty amount. */
+internal fun String.withKey(key: AmountKey): String = when (key) {
+    AmountKey.Backspace -> dropLast(1)
+    is AmountKey.Digits -> (this + key.digits).trimStart('0').take(MAX_AMOUNT_DIGITS)
+}
+
 @Immutable
 data class AddTransactionUiState(
     val occurredOn: LocalDate,
@@ -178,12 +187,7 @@ class AddTransactionViewModel(
     }
 
     fun onKey(key: AmountKey) = _state.update { state ->
-        val digits = when (key) {
-            AmountKey.Backspace -> state.amountDigits.dropLast(1)
-            // Leading zeros are meaningless, so 0 and 00 do nothing on an empty amount.
-            is AmountKey.Digits -> (state.amountDigits + key.digits).trimStart('0').take(MAX_DIGITS)
-        }
-        state.copy(amountDigits = digits, saveError = null)
+        state.copy(amountDigits = state.amountDigits.withKey(key), saveError = null)
     }
 
     fun openKeypad() = _state.update { it.copy(keypadOpen = true) }
@@ -290,7 +294,7 @@ class AddTransactionViewModel(
             items.clear()
             receipt.items.forEach { items += ItemFields.from(nextItemKey++, it) }
         }
-        val total = receipt.totalYen?.toString()?.takeIf { it.length <= MAX_DIGITS }
+        val total = receipt.totalYen?.toString()?.takeIf { it.length <= MAX_AMOUNT_DIGITS }
         _state.update {
             val switched = if (it.isIncome && !it.isEditing) {
                 it.copy(type = TransactionType.Expense, categoryId = null, paymentMethodId = null)
@@ -332,8 +336,4 @@ class AddTransactionViewModel(
                 ?: list.firstOrNull())?.id
     )
 
-    private companion object {
-        /** ¥99,999,999, as in the prototype: well above any personal transaction, and it fits the amount line. */
-        const val MAX_DIGITS = 8
-    }
 }

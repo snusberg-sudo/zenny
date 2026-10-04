@@ -77,6 +77,12 @@ import zenny.shared.generated.resources.home_empty_title
 import zenny.shared.generated.resources.home_entries
 import zenny.shared.generated.resources.home_everything_else
 import zenny.shared.generated.resources.home_recent
+import zenny.shared.generated.resources.home_recurring
+import zenny.shared.generated.resources.home_recurring_due_many
+import zenny.shared.generated.resources.home_recurring_due_one
+import zenny.shared.generated.resources.home_recurring_next
+import zenny.shared.generated.resources.ic_autorenew
+import zenny.shared.generated.resources.ic_chevron_right
 import zenny.shared.generated.resources.home_this_month
 import zenny.shared.generated.resources.home_title
 import zenny.shared.generated.resources.home_top
@@ -99,6 +105,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
     onSeeAllTransactions: () -> Unit,
+    onOpenRecurring: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = ZennyTheme.colors
@@ -129,6 +136,9 @@ fun HomeScreen(
                     )
                 ) {
                     item(key = "month") { MonthCard(month) }
+                    state.recurring?.let { recurring ->
+                        item(key = "recurring") { RecurringRow(recurring, onOpenRecurring) }
+                    }
                     if (month.shares.isNotEmpty()) {
                         item(key = "shares") { WhereItWent(month.shares) }
                     }
@@ -294,6 +304,63 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun StatDivider() {
     Box(Modifier.padding(end = 6.dp).width(1.dp).fillMaxHeight().background(ZennyTheme.colors.outline))
+}
+
+@Composable
+private fun RecurringRow(recurring: HomeRecurring, onClick: () -> Unit) {
+    val colors = ZennyTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    val due = recurring.dueCount > 0
+
+    Row(
+        modifier = Modifier
+            .padding(top = 14.dp)
+            .fillMaxWidth()
+            .shadow(ZennyTheme.elevation.card, shape)
+            .background(if (due) colors.primarySoft else colors.surface, shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_autorenew),
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.home_recurring),
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                color = colors.onSurface
+            )
+            val subtitle = when {
+                recurring.dueCount == 1 -> stringResource(Res.string.home_recurring_due_one)
+                due -> stringResource(Res.string.home_recurring_due_many, recurring.dueCount)
+                recurring.nextName != null && recurring.nextOn != null ->
+                    stringResource(Res.string.home_recurring_next, recurring.nextName, recurring.nextOn.monthDay(dateStyle()))
+                else -> null
+            }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    color = if (due) colors.primary else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        Icon(
+            painter = painterResource(Res.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = colors.onSurfaceMuted,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }
 
 @Composable
@@ -594,17 +661,18 @@ private val previewState = HomeUiState(
         RecentTransaction(TransactionRow("2", false, 842, "セブン-イレブン", previewFood, PaymentType.IcCard), LocalDate(2026, 9, 8)),
         RecentTransaction(TransactionRow("1", false, 3_480, "業務スーパー", previewGroceries, PaymentType.CreditCard), LocalDate(2026, 9, 7))
     ),
-    hasTransactions = true
+    hasTransactions = true,
+    recurring = HomeRecurring(dueCount = 1, nextName = "Netflix", nextOn = LocalDate(2026, 10, 2))
 )
 
 @Preview
 @Composable
 private fun HomeScreenPreview() = ZennyTheme {
-    HomeScreen(previewState, {}, {}, {}, {}, {})
+    HomeScreen(previewState, {}, {}, {}, {}, {}, {})
 }
 
 @Preview
 @Composable
 private fun HomeScreenEmptyPreview() = ZennyTheme(darkTheme = true) {
-    HomeScreen(HomeUiState(today = LocalDate(2026, 9, 8)), {}, {}, {}, {}, {})
+    HomeScreen(HomeUiState(today = LocalDate(2026, 9, 8)), {}, {}, {}, {}, {}, {})
 }

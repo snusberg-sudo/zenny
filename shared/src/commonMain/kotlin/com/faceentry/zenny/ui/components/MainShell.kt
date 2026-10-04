@@ -44,6 +44,7 @@ import com.faceentry.zenny.navigation.TransactionDetail
 import com.faceentry.zenny.navigation.Transactions
 import com.faceentry.zenny.navigation.Home
 import com.faceentry.zenny.navigation.PaymentMethods
+import com.faceentry.zenny.navigation.Recurring
 import com.faceentry.zenny.navigation.Settings
 import com.faceentry.zenny.navigation.Stats
 import com.faceentry.zenny.navigation.ZennyMotion
@@ -104,7 +105,8 @@ fun MainShellPortal(
                     HomeRoute(
                         onAdd = onAddTransaction,
                         onOpen = { id -> rootBackStack.add(TransactionDetail(id)) },
-                        onSeeAllTransactions = { tabs.apply { clear(); add(Transactions) } }
+                        onSeeAllTransactions = { tabs.apply { clear(); add(Transactions) } },
+                        onOpenRecurring = { rootBackStack.add(Recurring) }
                     )
                 }
                 entry<Transactions> {
@@ -119,7 +121,7 @@ fun MainShellPortal(
                     // These cover the bottom bar, so they live on the root stack, not the tab stack.
                     onManageCategories = { rootBackStack.add(Categories) },
                     onManagePaymentMethods = { rootBackStack.add(PaymentMethods) },
-                    onRecurring = {},
+                    onRecurring = { rootBackStack.add(Recurring) },
                     onExportCsv = {}
                 ) }
             }

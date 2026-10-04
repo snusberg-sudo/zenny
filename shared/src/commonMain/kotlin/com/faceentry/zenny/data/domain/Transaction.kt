@@ -27,7 +27,9 @@ data class Transaction(
     val counterparty: String?,
     val memo: String?,
     /** What the receipt lists, in order; expenses only. Can cover less than [amountYen], never more. */
-    val items: List<TransactionItem> = emptyList()
+    val items: List<TransactionItem> = emptyList(),
+    /** The [RecurringTransaction] it was logged from, if any. */
+    val recurringId: String? = null
 ) {
     val isIncome: Boolean get() = type == TransactionType.Income
 

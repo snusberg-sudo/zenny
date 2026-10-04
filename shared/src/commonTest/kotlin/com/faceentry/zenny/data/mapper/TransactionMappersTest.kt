@@ -89,4 +89,12 @@ class TransactionMappersTest {
             before.copy(items = listOf(TransactionItem("Milk", 218, 2.0))).toUpdateDto(before).items
         )
     }
+
+    @Test
+    fun `a transaction logged from a recurring one keeps its id`() {
+        val dto = ExpenseDto("1", null, "1590", "2", "3", LocalDate(2026, 10, 2))
+
+        assertEquals("4", dto.copy(recurringTransactionId = "4").toDomain().recurringId)
+        assertNull(dto.toDomain().recurringId)
+    }
 }

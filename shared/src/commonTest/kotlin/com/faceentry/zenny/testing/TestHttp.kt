@@ -103,3 +103,23 @@ fun expenseJson(
     (if (counterparty != null) ""","merchant_name":"$counterparty"""" else "") +
     (if (memo != null) ""","memo":"$memo"""" else "") +
     (if (items != null) ""","items":$items""" else "") + "}"
+
+/** A recurring transaction with the ERD's `recurring_transactions` columns; integer ids, decimal amount. */
+fun recurringJson(
+    id: Int,
+    name: String = "Netflix",
+    amount: String = "\"1590.00\"",
+    categoryId: Int = 1,
+    paymentMethodId: Int? = 1,
+    frequency: String = "monthly",
+    startDate: String = "2026-01-02",
+    nextDueOn: String = "2026-10-02",
+    endDate: String? = null,
+    isActive: Boolean = true,
+    type: String? = null
+) = """{"id":$id,""" + (if (type != null) """"type":"$type",""" else "") +
+    """"name":"$name","amount":$amount,"category_id":$categoryId,""" +
+    (if (paymentMethodId != null) """"payment_method_id":$paymentMethodId,""" else "") +
+    """"frequency":"$frequency","interval_count":1,"start_date":"$startDate",""" +
+    (if (endDate != null) """"end_date":"$endDate",""" else "") +
+    """"next_due_on":"$nextDueOn","remind_days_before":null,"is_active":$isActive}"""

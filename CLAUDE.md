@@ -83,7 +83,9 @@ CJK font (checked on Android and the iOS simulator).
 Decorative icons next to a text label stay `null`.
 
 **Shared pieces** for Settings sub-screens live in `ui/components/`: `DetailHeader` + `LoadError` (`DetailScreen.kt`)
-and `SheetTextField` / `SheetLabel` / `SheetActions` for edit sheets (`Sheet.kt`). Reuse them rather than copying.
+and `SheetTextField` / `SheetLabel` / `SheetActions` for edit sheets (`Sheet.kt`). Full-screen forms (Add transaction, New
+recurring) share `FormParts.kt`: `FormHeader`, `AmountBlock`, `TileGrid` with `CategoryTile` / `PaymentTile`, `DateRow`,
+`SaveBar`. Reuse them rather than copying.
 
 **Errors to copy** go through `ui/common/toMessage()`. A screen with a more specific
 message handles that case first and falls through.
@@ -96,7 +98,8 @@ Compose Resources, not Android `res/`. Files go in
 - **Icons: Android XML vector drawables, not SVG** — Compose Multiplatform supports SVG everywhere *except* Android. Export from fonts.google.com/icons, style **Rounded**, weight 300.
 - Filenames lowercase with underscores: `ic_mail.xml` → `Res.drawable.ic_mail`.
 - Tab icons need outlined + filled pairs (`ic_home`, `ic_home_filled`) — static exports can't animate the `FILL` axis.
-- Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it.
+- Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it. Newer exports fill with `@android:color/white`,
+  which Compose Resources can't parse (it crashes when the icon is drawn): change it to `#000000`.
 - `androidApp/res/` holds only what the OS reads before Kotlin runs: launcher icon, `app_name`, and the window theme/background.
 
 ## Languages
@@ -121,12 +124,12 @@ in `Info.plist` (and only runs in a language the bundle declares). Add every new
 
 Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddTransaction`, `EditTransaction(id)`, `TransactionDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`.
+- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddTransaction`, `EditTransaction(id)`, `TransactionDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`, `Recurring`, `AddRecurring`, `EditRecurring(id)`.
 - **Tabs** (`MainShell.kt`): `Home`, `Transactions` (labelled "Activity"), `Stats`, `Settings`.
 
 **Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
 everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
-(Categories, PaymentMethods, AddTransaction, TransactionDetail, EditTransaction) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
+(Categories, PaymentMethods, AddTransaction, TransactionDetail, EditTransaction, Recurring and its form) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
 from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
 `adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
 
@@ -141,7 +144,7 @@ registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home and Stats ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`), the date formats, Japanese line breaks, and the receipt reader (`normalizeReceiptText`, `assembleLines`, `parseReceipt`).
+error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home, Stats, Recurring and RecurringEdit ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`), the recurring schedule (`occurrenceAfter`, `dueOn`, `monthlyYen`), the date formats, Japanese line breaks, and the receipt reader (`normalizeReceiptText`, `assembleLines`, `parseReceipt`).
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
@@ -197,10 +200,21 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 ## Unsettled
 
 - **The backend is uncertain.** It was a friend's, that has stalled; taking it over or going local-only is under consideration. Every DTO field name and endpoint path in `data/remote/` is an assumed conventional REST/JWT shape, not a confirmed contract — treat them as provisional.
-- Transactions: the app models expenses and income as one `Transaction` with a `TransactionType`; categories carry a type too, and a transaction only uses its own type's categories. The wire is still the backend's `api/expenses` resource (`ExpenseDto` and friends in `data/remote/` keep that name) plus an optional `type` field: a reply without one is an expense, so a backend that only knows expenses keeps working. Create (`POST api/expenses`, sends `type`), list (`GET api/expenses`, the Activity tab: grouped by day, All / Expenses / Income switch, client-side search and filters, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo; the type can't change once saved, so the form hides the switch) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddTransactionRoute(transactionId = …)`. Income defaults to a `PaymentType.Bank` method. Refunds (linked to the expense they reverse) and recurring income are in the ERD but not built. Expenses can carry line items (`TransactionItem`: name, whole-yen unit price, a `Double` quantity for 0.5 kg and the like, an optional 8/10 tax rate), assumed nested in the expense payload as `items` and sent whole when they change. They may cover part of the amount but not more; the rest shows as "Not itemised". The form's rows (`ItemFields`) hold `TextFieldState`s, so they live on the ViewModel; each row is two lines rather than the prototype's one so the name keeps its width on a 360dp phone. There is no receipt image yet. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
+- Transactions: the app models expenses and income as one `Transaction` with a `TransactionType`; categories carry a type too, and a transaction only uses its own type's categories. The wire is still the backend's `api/expenses` resource (`ExpenseDto` and friends in `data/remote/` keep that name) plus an optional `type` field: a reply without one is an expense, so a backend that only knows expenses keeps working. Create (`POST api/expenses`, sends `type`), list (`GET api/expenses`, the Activity tab: grouped by day, All / Expenses / Income switch, client-side search and filters, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo; the type can't change once saved, so the form hides the switch) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddTransactionRoute(transactionId = …)`. Income defaults to a `PaymentType.Bank` method. Refunds (linked to the expense they reverse) are in the ERD but not built; recurring expenses and income are under Recurring below. Expenses can carry line items (`TransactionItem`: name, whole-yen unit price, a `Double` quantity for 0.5 kg and the like, an optional 8/10 tax rate), assumed nested in the expense payload as `items` and sent whole when they change. They may cover part of the amount but not more; the rest shows as "Not itemised". The form's rows (`ItemFields`) hold `TextFieldState`s, so they live on the ViewModel; each row is two lines rather than the prototype's one so the name keeps its width on a 360dp phone. There is no receipt image yet. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
 - Receipt scanning is on-device. `ui/scan/ReceiptScanner.kt` is an `expect` composable (launching needs the Activity / a view controller): Android uses Play Services' document scanner (crop, flatten, gallery import; needs Google Play Services) and ML Kit's Japanese text model, bundled; iOS uses VisionKit's document camera (the photo picker on the simulator) and Vision (`ja-JP`, `en-US`). Both return positioned `TextFragment`s; everything after is shared in `data/receipt/`: `assembleLines` rejoins a row the recogniser split (item left, price right), `normalizeReceiptText` makes full-width ASCII and half-width katakana comparable, and `parseReceipt` takes the 合計 (never 小計, お預り or お釣り), the date (Western, 2-digit and 令和), the merchant from the header, and items with quantities, 値引 discounts and reduced-rate (8%) marks. The add form's scan button (header, expenses only) fills what was found and notes the rest. The photo isn't kept: there's no receipt storage yet. The OCR native library ships per ABI (~11 MB each), so release as an App Bundle. iOS needs `NSCameraUsageDescription` (in `iosApp/Info.plist`).
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet (SQLDelight).
 - Transaction filters (`ui/transaction/TransactionFilter.kt`) are client-side and apply live: the type (its own switch above the list, not counted as a filter and kept by Reset; switching drops category picks of the other type), categories and payment methods (any of those picked), a date range (all time, this month, this month plus the two before, or custom), and a min/max amount. They live in `TransactionListViewModel`, so they survive tab switches but not a restart.
-- Home is computed client-side from the full list, expenses only (`ui/home/MonthSummary.kt`); income shows in its recent list but not in the month card: this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan, recurring and "See all" (Stats) links until those exist.
+- Home is computed client-side from the full list, expenses only (`ui/home/MonthSummary.kt`); income shows in its recent list but not in the month card: this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan and "See all" (Stats) links until those exist. Below the month card, a Recurring row says how many are due (or what's next) and opens Recurring; it's hidden when nothing is set up, and a failed recurring load never becomes Home's error.
 - Stats (`ui/stats/`) is computed the same way, also expenses only, and shares `categoryShares` with Home. The current month compares with last month up to the same day (like Home); a past month compares with the whole month before it. Months step back to the first expense or the start of the 6-month trend chart, whichever is earlier, and forward to the current month. The donut is a `Canvas`; the per-category list carries the numbers for screen readers.
+- Recurring (`ui/recurring/`, `RecurringRepository`): bills, subscriptions and salary, modelled on the ERD's
+  `recurring_transactions` at an assumed `api/recurring-transactions` (GET/POST/PATCH/DELETE, only changed fields on a
+  PATCH; turning the reminder off is sent as `remind_days_before: 0`). **The app creates nothing on its own.** Anything
+  past `next_due_on` shows as due, and **Log** POSTs an ordinary expense/income with `recurring_transaction_id`, then
+  PATCHes `next_due_on` forward (or `is_active: false` past `end_date`). The two calls aren't atomic: a repeat log finds
+  the transaction already saved for that date and only retries the PATCH. A server-side scheduler is the intended end
+  state; once it runs, nothing is ever overdue and the button never appears. Occurrences are counted from `start_date`
+  (the 31st → Feb 28 → Mar 31), never stepped from the last one. A new item whose first charge is in the past is first due
+  on or after today (no backfill); editing the date or frequency re-anchors the schedule there. The form offers Weekly /
+  Monthly / Yearly with an interval of 1. The reminder switch is saved but nothing sends a notification. The monthly figure
+  (Recurring card, Settings row) is active expenses only.
 - Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.
