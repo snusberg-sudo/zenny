@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.ui.components.TextSkeleton
 import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
+import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
 import org.jetbrains.compose.resources.DrawableResource
@@ -70,6 +71,8 @@ import zenny.shared.generated.resources.settings_month_start_desc
 import zenny.shared.generated.resources.settings_payment_methods
 import zenny.shared.generated.resources.settings_payment_methods_summary_none
 import zenny.shared.generated.resources.settings_recurring
+import zenny.shared.generated.resources.settings_recurring_summary
+import zenny.shared.generated.resources.settings_recurring_summary_none
 import zenny.shared.generated.resources.settings_sign_out
 import zenny.shared.generated.resources.settings_signed_in
 import zenny.shared.generated.resources.settings_theme
@@ -144,7 +147,13 @@ fun SettingsScreen(
                         icon = Res.drawable.ic_autorenew,
                         iconTint = colors.primary,
                         title = stringResource(Res.string.settings_recurring),
-                        subtitle = state.recurringSummary,
+                        subtitle = when {
+                            state.recurringNone -> stringResource(Res.string.settings_recurring_summary_none)
+                            else -> state.recurringCount?.let { count ->
+                                stringResource(Res.string.settings_recurring_summary, count, state.recurringMonthlyYen.groupedDigits())
+                            }
+                        },
+                        subtitleLoading = state.recurringLoading,
                         onClick = onRecurring
                     )
                 }

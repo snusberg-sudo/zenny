@@ -33,16 +33,17 @@ fun TransactionDatePicker(
     selected: LocalDate,
     today: LocalDate,
     onPick: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** A transaction has already happened, so by default the future is off limits; a schedule needs it. */
+    allowFuture: Boolean = false
 ) {
     val colors = ZennyTheme.colors
     val todayMillis = today.toPickerMillis()
     val pickerState = rememberDatePickerState(
         initialSelectedDateMillis = selected.toPickerMillis(),
-        // A transaction has already happened, so the future is off limits.
         selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayMillis
-            override fun isSelectableYear(year: Int) = year <= today.year
+            override fun isSelectableDate(utcTimeMillis: Long) = allowFuture || utcTimeMillis <= todayMillis
+            override fun isSelectableYear(year: Int) = allowFuture || year <= today.year
         }
     )
     val pickerColors = DatePickerDefaults.colors(

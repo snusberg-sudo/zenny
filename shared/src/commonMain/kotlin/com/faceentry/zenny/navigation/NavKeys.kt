@@ -18,6 +18,9 @@ import kotlinx.serialization.modules.polymorphic
 @Serializable data object PaymentMethods : ZennyRoute
 @Serializable data class TransactionDetail(val id: String) : ZennyRoute
 @Serializable data class EditTransaction(val id: String) : ZennyRoute
+@Serializable data object Recurring : ZennyRoute
+@Serializable data object AddRecurring : ZennyRoute
+@Serializable data class EditRecurring(val id: String) : ZennyRoute
 //@Serializable data object ScanReceipt : ZennyRoute
 
 val ZennyNavConfig = SavedStateConfiguration {
@@ -34,6 +37,9 @@ val ZennyNavConfig = SavedStateConfiguration {
             subclass(PaymentMethods::class, PaymentMethods.serializer())
             subclass(TransactionDetail::class, TransactionDetail.serializer())
             subclass(EditTransaction::class, EditTransaction.serializer())
+            subclass(Recurring::class, Recurring.serializer())
+            subclass(AddRecurring::class, AddRecurring.serializer())
+            subclass(EditRecurring::class, EditRecurring.serializer())
         }
     }
 }

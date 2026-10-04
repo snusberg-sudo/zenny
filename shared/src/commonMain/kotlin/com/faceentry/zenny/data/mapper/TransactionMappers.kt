@@ -19,7 +19,8 @@ fun ExpenseDto.toDomain(): Transaction = Transaction(
     occurredOn = spentOn,
     counterparty = merchantName?.takeIf { it.isNotBlank() },
     memo = memo?.takeIf { it.isNotBlank() },
-    items = items.orEmpty().sortedBy { it.sortOrder }.map { it.toDomain() }
+    items = items.orEmpty().sortedBy { it.sortOrder }.map { it.toDomain() },
+    recurringId = recurringTransactionId?.takeIf { it.isNotBlank() }
 )
 
 fun ExpenseItemDto.toDomain(): TransactionItem = TransactionItem(

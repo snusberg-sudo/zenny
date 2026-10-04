@@ -3,6 +3,7 @@ package com.faceentry.zenny.ui.home
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.data.repository.RecurringRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.awaitState
 import com.faceentry.zenny.testing.categoryJson
@@ -10,6 +11,7 @@ import com.faceentry.zenny.testing.expenseJson
 import com.faceentry.zenny.testing.json
 import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.paymentMethodJson
+import com.faceentry.zenny.testing.recurringJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -25,16 +27,28 @@ import kotlin.test.assertTrue
 class HomeViewModelTest : MainDispatcherTest() {
     private val today = LocalDate(2026, 9, 8)
 
-    private fun viewModel(expensesJson: String, status: HttpStatusCode = HttpStatusCode.OK): HomeViewModel {
+    private fun viewModel(
+        expensesJson: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+        recurringJson: String = listJson()
+    ): HomeViewModel {
         val api = testApi { request ->
             val path = request.url.encodedPath
             when {
                 "payment-methods" in path -> json(listJson(paymentMethodJson(1, "Suica", "ic_card")))
                 "categories" in path -> json(listJson(categoryJson(1, "Food"), categoryJson(2, "Groceries")))
+                "recurring" in path -> json(recurringJson)
                 else -> json(expensesJson, status)
             }
         }
-        return HomeViewModel(TransactionRepository(api), CategoryRepository(api), PaymentMethodRepository(api)) { today }
+        val transactions = TransactionRepository(api)
+        val paymentMethods = PaymentMethodRepository(api)
+        return HomeViewModel(
+            transactions,
+            CategoryRepository(api),
+            paymentMethods,
+            RecurringRepository(api, transactions, paymentMethods)
+        ) { today }
     }
 
     private suspend fun HomeViewModel.loaded() = state.awaitState { !it.loading }
@@ -91,5 +105,41 @@ class HomeViewModelTest : MainDispatcherTest() {
         assertEquals(1_200L, state.month?.totalYen)
         assertEquals(1, state.month?.entries)
         assertEquals(listOf(true, false), state.recent.map { it.row.isIncome })
+    }
+
+    @Test
+    fun `the recurring row counts what is due and hides when there is nothing`() = runTest {
+        val expenses = listJson(expenseJson(1, occurredOn = "2026-09-07"))
+        val withRules = viewModel(
+            expenses,
+            recurringJson = listJson(
+                recurringJson(1, name = "Netflix", nextDueOn = "2026-09-02"),
+                recurringJson(2, name = "Gym", nextDueOn = "2026-09-15"),
+                recurringJson(3, name = "Old", nextDueOn = "2026-01-01", isActive = false)
+            )
+        ).loaded()
+
+        assertEquals(HomeRecurring(dueCount = 1, nextName = "Gym", nextOn = LocalDate(2026, 9, 15)), withRules.recurring)
+        assertNull(viewModel(expenses).loaded().recurring)
+    }
+
+    @Test
+    fun `a backend without the recurring route still shows the month`() = runTest {
+        val api = testApi { request ->
+            when {
+                "recurring" in request.url.encodedPath -> json("{}", HttpStatusCode.NotFound)
+                "expenses" in request.url.encodedPath -> json(listJson(expenseJson(1, occurredOn = "2026-09-07")))
+                else -> json(listJson())
+            }
+        }
+        val transactions = TransactionRepository(api)
+        val paymentMethods = PaymentMethodRepository(api)
+        val vm = HomeViewModel(transactions, CategoryRepository(api), paymentMethods, RecurringRepository(api, transactions, paymentMethods)) { today }
+
+        val state = vm.loaded()
+
+        assertNull(state.error)
+        assertNull(state.recurring)
+        assertTrue(state.hasTransactions)
     }
 }

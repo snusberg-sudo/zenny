@@ -49,7 +49,8 @@ class TransactionRepository(private val api: ZennyApi) {
         occurredOn: LocalDate,
         counterparty: String?,
         memo: String?,
-        items: List<TransactionItem> = emptyList()
+        items: List<TransactionItem> = emptyList(),
+        recurringId: String? = null
     ): ApiResult<Transaction> =
         api.createExpense(
             CreateExpenseDto(
@@ -60,7 +61,8 @@ class TransactionRepository(private val api: ZennyApi) {
                 spentOn = occurredOn,
                 merchantName = counterparty,
                 memo = memo,
-                items = items.takeIf { it.isNotEmpty() }?.toSendDto()
+                items = items.takeIf { it.isNotEmpty() }?.toSendDto(),
+                recurringTransactionId = recurringId
             )
         ).map { dto ->
             dto.toDomain().also { created -> cache.update { (it + created).sortedWith(NewestFirst) } }

@@ -6,6 +6,8 @@ import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.data.repository.RecurringRepository
+import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.awaitState
@@ -13,6 +15,7 @@ import com.faceentry.zenny.testing.categoryJson
 import com.faceentry.zenny.testing.json
 import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.paymentMethodJson
+import com.faceentry.zenny.testing.recurringJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
@@ -34,14 +37,15 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val auth = AuthRepository(api, tokens) {}
         val categories = CategoryRepository(api)
         val paymentMethods = PaymentMethodRepository(api)
-        val viewModel = SettingsViewModel(auth, categories, paymentMethods, settings)
+        val recurring = RecurringRepository(api, TransactionRepository(api), paymentMethods)
+        val viewModel = SettingsViewModel(auth, categories, paymentMethods, settings, recurring)
 
         /**
          * Waits for both list loads. Every test ends with this (or an equivalent wait): a reply landing
          * after the test has reset `Dispatchers.Main` fails whichever test runs next.
          */
         suspend fun settled(vm: SettingsViewModel = viewModel) =
-            vm.state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading }
+            vm.state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading && !it.recurringLoading }
     }
 
     private val twoCategories = listJson(categoryJson(1, "Food"), categoryJson(2, "Rent"))
@@ -161,11 +165,40 @@ class SettingsViewModelTest : MainDispatcherTest() {
         val f = Fixture { json(twoCategories) }
         f.categories.refresh()
 
-        val vm = SettingsViewModel(f.auth, f.categories, f.paymentMethods, f.settings)
+        val vm = SettingsViewModel(f.auth, f.categories, f.paymentMethods, f.settings, f.recurring)
 
         assertFalse(vm.state.value.categoriesLoading)
         assertEquals(2, vm.state.value.categoryCount)
         f.settled()
         f.settled(vm)
+    }
+
+    @Test
+    fun `the recurring row sums active bills per month`() = runTest {
+        val f = Fixture { request ->
+            if ("recurring" in request.url.encodedPath) {
+                json(listJson(
+                    recurringJson(1, name = "Netflix", amount = "1590"),
+                    recurringJson(2, name = "Prime", amount = "5900", frequency = "yearly"),
+                    recurringJson(3, name = "Salary", amount = "280000", type = "income"),
+                    recurringJson(4, name = "Old", amount = "999", isActive = false)
+                ))
+            } else {
+                json(listJson())
+            }
+        }
+
+        val state = f.settled()
+
+        assertEquals(2, state.recurringCount)
+        assertEquals(1590L + 492L, state.recurringMonthlyYen)
+        assertFalse(state.recurringNone)
+    }
+
+    @Test
+    fun `no recurring items says none yet`() = runTest {
+        val f = Fixture { json(listJson()) }
+
+        assertTrue(f.settled().recurringNone)
     }
 }

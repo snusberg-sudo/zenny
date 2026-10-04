@@ -7,6 +7,9 @@ import com.faceentry.zenny.data.remote.dto.CreatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.DataEnvelope
 import com.faceentry.zenny.data.remote.dto.ExpenseDto
 import com.faceentry.zenny.data.remote.dto.PaymentMethodDto
+import com.faceentry.zenny.data.remote.dto.CreateRecurringDto
+import com.faceentry.zenny.data.remote.dto.RecurringTransactionDto
+import com.faceentry.zenny.data.remote.dto.UpdateRecurringDto
 import com.faceentry.zenny.data.remote.dto.UpdatePaymentMethodDto
 import com.faceentry.zenny.data.remote.dto.SignInRequestDto
 import com.faceentry.zenny.data.remote.dto.SignInResponseDto
@@ -121,6 +124,25 @@ class ZennyApi(private val client: HttpClient) {
     /** Laravel answers a delete with 204 or a small body; either way there is nothing to read. */
     suspend fun deleteExpense(id: String): ApiResult<Unit> = safeCall {
         client.delete("api/expenses/$id")
+        Unit
+    }
+
+    // In the ERD (`recurring_transactions`) but with no routes yet; the paths mirror the expense ones.
+
+    suspend fun recurringTransactions(): ApiResult<List<RecurringTransactionDto>> = safeCall {
+        client.get("api/recurring-transactions").body<DataEnvelope<List<RecurringTransactionDto>>>().data
+    }
+
+    suspend fun createRecurring(body: CreateRecurringDto): ApiResult<RecurringTransactionDto> = safeCall {
+        client.post("api/recurring-transactions") { setBody(body) }.body<DataEnvelope<RecurringTransactionDto>>().data
+    }
+
+    suspend fun updateRecurring(id: String, body: UpdateRecurringDto): ApiResult<RecurringTransactionDto> = safeCall {
+        client.patch("api/recurring-transactions/$id") { setBody(body) }.body<DataEnvelope<RecurringTransactionDto>>().data
+    }
+
+    suspend fun deleteRecurring(id: String): ApiResult<Unit> = safeCall {
+        client.delete("api/recurring-transactions/$id")
         Unit
     }
 }

@@ -7,10 +7,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.faceentry.zenny.LocalAppContainer
 
 @Composable
-fun HomeRoute(onAdd: () -> Unit, onOpen: (String) -> Unit, onSeeAllTransactions: () -> Unit) {
+fun HomeRoute(
+    onAdd: () -> Unit,
+    onOpen: (String) -> Unit,
+    onSeeAllTransactions: () -> Unit,
+    onOpenRecurring: () -> Unit
+) {
     val container = LocalAppContainer.current
     val viewModel: HomeViewModel = viewModel {
-        HomeViewModel(container.transactionRepository, container.categoryRepository, container.paymentMethodRepository)
+        HomeViewModel(
+            container.transactionRepository,
+            container.categoryRepository,
+            container.paymentMethodRepository,
+            container.recurringRepository
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -20,6 +30,7 @@ fun HomeRoute(onAdd: () -> Unit, onOpen: (String) -> Unit, onSeeAllTransactions:
         onRetry = viewModel::retry,
         onAdd = onAdd,
         onOpen = onOpen,
-        onSeeAllTransactions = onSeeAllTransactions
+        onSeeAllTransactions = onSeeAllTransactions,
+        onOpenRecurring = onOpenRecurring
     )
 }

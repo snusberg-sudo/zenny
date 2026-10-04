@@ -8,6 +8,7 @@ import com.faceentry.zenny.data.remote.toMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.data.repository.RecurringRepository
 import com.faceentry.zenny.ui.transaction.TransactionRow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -27,6 +28,10 @@ import kotlin.time.Clock
 @Immutable
 data class RecentTransaction(val row: TransactionRow, val occurredOn: LocalDate)
 
+/** The Recurring row: how many are waiting to be logged, else the next one coming up. */
+@Immutable
+data class HomeRecurring(val dueCount: Int, val nextName: String?, val nextOn: LocalDate?)
+
 @Immutable
 data class HomeUiState(
     val today: LocalDate,
@@ -34,6 +39,8 @@ data class HomeUiState(
     val recent: List<RecentTransaction> = emptyList(),
     /** False when nothing has been logged at all: the screen shows its welcome instead. */
     val hasTransactions: Boolean = false,
+    /** `null` when nothing recurring is set up (or it couldn't be loaded): the row is left out. */
+    val recurring: HomeRecurring? = null,
     val loading: Boolean = false,
     val refreshing: Boolean = false,
     val error: StringResource? = null
@@ -43,6 +50,7 @@ class HomeViewModel(
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
     private val paymentMethods: PaymentMethodRepository,
+    private val recurringRepository: RecurringRepository,
     /** Read on every rebuild: Home outlives tab switches, and may well outlive midnight. */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 ) : ViewModel() {
@@ -51,7 +59,7 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
-            merge(transactions.transactions, categories.categories, paymentMethods.paymentMethods)
+            merge(transactions.transactions, categories.categories, paymentMethods.paymentMethods, recurringRepository.recurring)
                 .collect { _state.update { it.rebuilt() } }
         }
         load(force = false)
@@ -67,11 +75,14 @@ class HomeViewModel(
 
         _state.update { it.copy(loading = transactions.transactions.value.isEmpty() && !pulled, refreshing = pulled, error = null) }
         viewModelScope.launch {
+            // Its error is left out: a backend without the route yet must not hide the month.
+            val recurringLoad = async { recurringRepository.refresh(force) }
             val error = listOf(
                 async { transactions.refresh(force) },
                 async { categories.refresh(force) },
                 async { paymentMethods.refresh(force) }
             ).awaitAll().firstNotNullOfOrNull { it.errorOrNull() }
+            recurringLoad.await()
             // Rebuild here too, so loading never turns off before the numbers are in.
             _state.update { it.rebuilt().copy(loading = false, refreshing = false, error = error?.toMessage()) }
         }
@@ -102,7 +113,12 @@ class HomeViewModel(
                     occurredOn = transaction.occurredOn
                 )
             },
-            hasTransactions = all.isNotEmpty()
+            hasTransactions = all.isNotEmpty(),
+            recurring = recurringRepository.recurring.value.takeIf { it.isNotEmpty() }?.let { rules ->
+                val active = rules.filter { it.isActive }
+                val next = active.filter { it.nextDueOn > day }.minByOrNull { it.nextDueOn }
+                HomeRecurring(active.count { it.dueOn(day).isNotEmpty() }, next?.name, next?.nextDueOn)
+            }
         )
     }
 
