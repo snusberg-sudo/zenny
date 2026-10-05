@@ -93,6 +93,7 @@ import zenny.shared.generated.resources.ic_receipt_long
 import zenny.shared.generated.resources.ic_savings_filled
 import zenny.shared.generated.resources.ic_trending_down
 import zenny.shared.generated.resources.ic_trending_up
+import zenny.shared.generated.resources.zenny_mark
 
 
 
@@ -165,7 +166,12 @@ private fun Header() {
                 .background(colors.primary, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text("Z", style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold), color = colors.onPrimary)
+            Icon(
+                painter = painterResource(Res.drawable.zenny_mark),
+                contentDescription = null,
+                tint = colors.onPrimary,
+                modifier = Modifier.size(width = 14.dp, height = 20.dp)
+            )
         }
         Spacer(Modifier.width(10.dp))
         Text(
