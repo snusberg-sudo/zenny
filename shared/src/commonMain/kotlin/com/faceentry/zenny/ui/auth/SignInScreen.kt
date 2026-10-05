@@ -54,7 +54,7 @@ import zenny.shared.generated.resources.auth_new_to_zenny
 import zenny.shared.generated.resources.email_label
 import zenny.shared.generated.resources.email_placeholder
 import zenny.shared.generated.resources.forgot_password
-import zenny.shared.generated.resources.ic_currency_yen
+import zenny.shared.generated.resources.zenny_mark
 import zenny.shared.generated.resources.ic_error
 import zenny.shared.generated.resources.ic_lock
 import zenny.shared.generated.resources.ic_mail
@@ -98,10 +98,10 @@ fun SignInScreen(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painter = painterResource(Res.drawable.ic_currency_yen),
+                painter = painterResource(Res.drawable.zenny_mark),
                 contentDescription = null,
                 tint = colors.background,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(width = 22.dp, height = 30.dp)
             )
         }
 

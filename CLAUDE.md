@@ -101,6 +101,10 @@ Compose Resources, not Android `res/`. Files go in
 - Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it. Newer exports fill with `@android:color/white`,
   which Compose Resources can't parse (it crashes when the icon is drawn): change it to `#000000`.
 - `androidApp/res/` holds only what the OS reads before Kotlin runs: launcher icon, `app_name`, and the window theme/background.
+- The logo (a receipt with a Z cut out) has its sources in `../zenny-mock/zenny-assets/` (SVGs, 1024 px PNG). In the app it's
+  `Res.drawable.zenny_mark`, tinted like any icon, on Sign-in and the Home header. The launcher icon is an adaptive icon
+  (`drawable/ic_launcher_foreground` + `_monochrome`, `values/ic_launcher_background`); the `mipmap-*` PNGs only serve
+  API 24–25 and are resized from the 1024 PNG, the round ones clipped to a circle. iOS uses the same PNG (no alpha).
 
 ## Languages
 
