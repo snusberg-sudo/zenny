@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
@@ -39,6 +40,8 @@ fun MainRoute(
         vm.onResume()
         onPauseOrDispose { }
     }
+    // The app may not come back: what can still be undone becomes final now.
+    LifecycleStartEffect(container) { onStopOrDispose { container.undoCenter.dismiss() } }
     // Back goes to Home first, then leaves.
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = state.tab != MainTab.Home) { vm.showTab(MainTab.Home) }
 

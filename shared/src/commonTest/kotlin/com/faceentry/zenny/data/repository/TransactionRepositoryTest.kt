@@ -247,4 +247,70 @@ class TransactionRepositoryTest {
         )
         assertEquals(436L, repo.transactions.value.single().itemsTotalYen)
     }
+
+    private fun threeEntries(delete: HttpStatusCode, recorded: RecordedRequests = RecordedRequests()) = TransactionRepository(testApi(recorded = recorded) { request ->
+        if (request.method == HttpMethod.Delete) json("", delete)
+        else json(listJson(expenseJson(3, occurredOn = "2026-09-03"), expenseJson(2, occurredOn = "2026-09-02"), expenseJson(1, occurredOn = "2026-09-01")))
+    })
+
+    private fun TransactionRepository.ids() = transactions.value.map { it.id }
+
+    @Test
+    fun `a hidden entry stays hidden through a refresh`() = runTest {
+        val repo = threeEntries(HttpStatusCode.NoContent)
+        repo.refresh()
+
+        repo.hide("2")
+        assertEquals(listOf("3", "1"), repo.ids())
+        repo.refresh(force = true)
+
+        assertEquals(listOf("3", "1"), repo.ids())
+    }
+
+    @Test
+    fun `unhide brings it back in order`() = runTest {
+        val repo = threeEntries(HttpStatusCode.NoContent)
+        repo.refresh()
+
+        repo.hide("2")
+        repo.unhide("2")
+
+        assertEquals(listOf("3", "2", "1"), repo.ids())
+    }
+
+    @Test
+    fun `a failed delete brings the entry back`() = runTest {
+        val repo = threeEntries(HttpStatusCode.UnprocessableEntity)
+        repo.refresh()
+        repo.hide("2")
+
+        assertIs<ApiResult.Failure>(repo.commitDelete("2"))
+
+        assertEquals(listOf("3", "2", "1"), repo.ids())
+    }
+
+    @Test
+    fun `deleting what is already gone is fine`() = runTest {
+        val recorded = RecordedRequests()
+        val repo = threeEntries(HttpStatusCode.NotFound, recorded)
+        repo.refresh()
+        repo.hide("2")
+
+        assertIs<ApiResult.Success<*>>(repo.commitDelete("2"))
+
+        assertEquals("/api/expenses/2", recorded.last.url.encodedPath)
+        assertEquals(listOf("3", "1"), repo.ids())
+    }
+
+    @Test
+    fun `a list fetched before the delete does not bring the entry back`() = runTest {
+        val repo = threeEntries(HttpStatusCode.NoContent)
+        repo.refresh()
+        repo.hide("2")
+        repo.commitDelete("2")
+
+        repo.refresh(force = true)
+
+        assertEquals(listOf("3", "1"), repo.ids())
+    }
 }

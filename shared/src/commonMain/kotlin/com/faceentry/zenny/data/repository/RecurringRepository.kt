@@ -1,6 +1,8 @@
 package com.faceentry.zenny.data.repository
 
 import com.faceentry.zenny.data.domain.RecurringTransaction
+import com.faceentry.zenny.data.local.InMemoryPreferencesStore
+import com.faceentry.zenny.data.local.PreferencesStore
 import com.faceentry.zenny.data.mapper.toCreateDto
 import com.faceentry.zenny.data.mapper.toDomain
 import com.faceentry.zenny.data.mapper.toUpdateDto
@@ -16,6 +18,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
+/** An occurrence that was recorded, with the rule as it was [before], so it can be undone. */
+data class LoggedDue(val transactionId: String, val before: RecurringTransaction)
+
 /**
  * Bills, subscriptions and salary. Nothing here creates a transaction by itself: what falls due is shown,
  * and [logDue] records one occurrence when the user asks. A server-side scheduler can take that over later;
@@ -24,7 +29,8 @@ import kotlinx.datetime.LocalDate
 class RecurringRepository(
     private val api: ZennyApi,
     private val transactionRepository: TransactionRepository,
-    private val paymentMethodRepository: PaymentMethodRepository
+    private val paymentMethodRepository: PaymentMethodRepository,
+    private val preferences: PreferencesStore = InMemoryPreferencesStore()
 ) {
     private val cache = MutableStateFlow<List<RecurringTransaction>>(emptyList())
 
@@ -78,21 +84,25 @@ class RecurringRepository(
         }
 
     /**
-     * Records the occurrence due [on] as a transaction, then moves `next_due_on` past it.
+     * Records the occurrence due [on] as a transaction, then moves `next_due_on` past it. Paid before it is due,
+     * it is recorded [today]; otherwise on the due date. `null` when there was nothing to do.
      *
      * The two calls aren't atomic. If the transaction was saved but the PATCH failed, the occurrence is
-     * still due; logging it again finds that transaction and only retries the PATCH.
+     * still due; logging it again finds that transaction and only retries the PATCH. An early payment isn't
+     * dated on its due date, so the phone remembers it in [unfinished] until the PATCH is through.
      */
-    suspend fun logDue(id: String, on: LocalDate): ApiResult<Unit> = logLock.withLock {
-        val rule = cache.value.firstOrNull { it.id == id } ?: return@withLock ApiResult.Success(Unit)
-        if (rule.nextDueOn != on) return@withLock ApiResult.Success(Unit)
+    suspend fun logDue(id: String, on: LocalDate, today: LocalDate): ApiResult<LoggedDue?> = logLock.withLock {
+        val rule = cache.value.firstOrNull { it.id == id } ?: return@withLock ApiResult.Success(null)
+        if (rule.nextDueOn != on) return@withLock ApiResult.Success(null)
 
         // The duplicate check needs the list.
         val loadError = transactionRepository.refresh()
         if (loadError is ApiResult.Failure) return@withLock loadError
 
-        val alreadyLogged = transactionRepository.transactions.value.any { it.recurringId == id && it.occurredOn == on }
-        if (!alreadyLogged) {
+        val remembered = unfinished(id, on)
+        val logged = transactionRepository.transactions.value
+            .firstOrNull { it.id == remembered || it.recurringId == id && it.occurredOn == on }
+        val transactionId = if (logged != null) logged.id else {
             val paymentMethodId = rule.paymentMethodId ?: defaultPaymentMethodId()
                 ?: return@withLock ApiResult.Failure(ZennyError.Unexpected(IllegalStateException("No payment method")))
             val created = transactionRepository.create(
@@ -100,18 +110,57 @@ class RecurringRepository(
                 amountYen = rule.amountYen,
                 categoryId = rule.categoryId,
                 paymentMethodId = paymentMethodId,
-                occurredOn = on,
+                occurredOn = minOf(on, today),
                 counterparty = rule.name,
                 memo = null,
                 recurringId = id
             )
-            if (created is ApiResult.Failure) return@withLock created
+            when (created) {
+                is ApiResult.Failure -> return@withLock created
+                is ApiResult.Success -> created.value.id
+            }
         }
+        remember(id, on, transactionId)
 
         val next = rule.occurrenceAfter(on)
         val advanced = if (next == null) rule.copy(isActive = false) else rule.copy(nextDueOn = next)
-        api.updateRecurring(id, advanced.toUpdateDto(rule)).map { dto -> replace(dto.toDomain()) }
+        api.updateRecurring(id, advanced.toUpdateDto(rule)).map { dto ->
+            replace(dto.toDomain())
+            forget(id)
+            LoggedDue(transactionId, before = rule)
+        }
     }
+
+    /** Puts the due date back, then deletes the entry. Failing in between leaves it due, and logging it again finds the entry. */
+    suspend fun undoLog(logged: LoggedDue): ApiResult<Unit> = logLock.withLock {
+        val (transactionId, before) = logged
+        remember(before.id, before.nextDueOn, transactionId)
+        val now = cache.value.firstOrNull { it.id == before.id }
+        if (now != null) {
+            val restored = now.copy(nextDueOn = before.nextDueOn, isActive = before.isActive)
+            val patched = if (restored == now) null else api.updateRecurring(before.id, restored.toUpdateDto(now))
+            when (patched) {
+                is ApiResult.Failure -> return@withLock patched.also { forget(before.id) }
+                is ApiResult.Success -> replace(patched.value.toDomain())
+                null -> Unit
+            }
+        }
+        transactionRepository.hide(transactionId)
+        transactionRepository.commitDelete(transactionId).map { forget(before.id) }
+    }
+
+    /** One line per bill: `ruleId|dueDate|transactionId`. */
+    private fun records(): List<String> = preferences.getString(KEY_UNFINISHED).orEmpty().lines().filter { it.isNotEmpty() }
+
+    private fun unfinished(ruleId: String, on: LocalDate): String? =
+        records().firstOrNull { it.startsWith("$ruleId|$on|") }?.substringAfterLast('|')
+
+    private fun remember(ruleId: String, on: LocalDate, transactionId: String) =
+        preferences.putString(KEY_UNFINISHED, (others(ruleId) + "$ruleId|$on|$transactionId").joinToString("\n"))
+
+    private fun forget(ruleId: String) = preferences.putString(KEY_UNFINISHED, others(ruleId).joinToString("\n"))
+
+    private fun others(ruleId: String) = records().filterNot { it.startsWith("$ruleId|") }
 
     private suspend fun defaultPaymentMethodId(): String? {
         paymentMethodRepository.refresh()
@@ -123,6 +172,8 @@ class RecurringRepository(
         cache.update { list -> list.map { if (it.id == updated.id) updated else it }.sortedWith(Order) }
 
     private companion object {
+        const val KEY_UNFINISHED = "recurring_unfinished"
+
         val Order: Comparator<RecurringTransaction> =
             compareByDescending<RecurringTransaction> { it.isActive }
                 .thenBy { it.nextDueOn }

@@ -1,5 +1,6 @@
 package com.faceentry.zenny.di
 
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.local.InMemoryPreferencesStore
 import com.faceentry.zenny.data.local.PreferencesStore
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
@@ -17,9 +18,15 @@ import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.data.sample.SampleServer
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * [enableLogging] is true for debug builds only; it gates all HTTP and error logging.
@@ -46,16 +53,25 @@ class AppContainer(
     )
     private val api = ZennyApi(httpClient)
 
-    val authRepository: AuthRepository by lazy { AuthRepository(api, tokenStore, ::clearSessionState) }
+    val authRepository: AuthRepository by lazy { AuthRepository(api, tokenStore, ::finishWaiting, ::clearSessionState) }
     val categoryRepository: CategoryRepository by lazy { CategoryRepository(api) }
     val paymentMethodRepository: PaymentMethodRepository by lazy { PaymentMethodRepository(api) }
     val transactionRepository: TransactionRepository by lazy { TransactionRepository(api) }
     val recurringRepository: RecurringRepository by lazy {
-        RecurringRepository(api, transactionRepository, paymentMethodRepository)
+        RecurringRepository(api, transactionRepository, paymentMethodRepository, preferences)
     }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(preferences) }
 
+    /** Messages with an undo. Its own scope: what was promised still happens after the screen is gone. */
+    val undoCenter: UndoCenter by lazy { UndoCenter(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
+
+    /** Signing out must not hang on a dead connection. */
+    private suspend fun finishWaiting() {
+        withTimeoutOrNull(4.seconds) { undoCenter.flush() }
+    }
+
     private suspend fun clearSessionState() {
+        withContext(Dispatchers.Main) { undoCenter.clear() }
         // The Auth plugin caches the token it loaded; without this it keeps sending the old one.
         httpClient.authProviders
             .filterIsInstance<BearerAuthProvider>()

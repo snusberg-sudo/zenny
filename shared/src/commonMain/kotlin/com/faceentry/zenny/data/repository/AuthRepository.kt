@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 class AuthRepository(
     private val api: ZennyApi,
     private val tokenStore: TokenStore,
+    /** Finishes what still needs the token, such as a delete waiting for its undo to run out. */
+    private val beforeSignOut: suspend () -> Unit = {},
     /** Drops everything that outlives a session: the HTTP client's cached token, per-user caches. */
     private val onSessionCleared: suspend () -> Unit
 ) {
@@ -29,7 +31,10 @@ class AuthRepository(
             }
         }.map {  }
 
-    suspend fun signOut() = endSession()
+    suspend fun signOut() {
+        beforeSignOut()
+        endSession()
+    }
 
     suspend fun endSession() {
         tokenStore.clear()

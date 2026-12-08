@@ -3,6 +3,8 @@ package com.faceentry.zenny.data.repository
 import com.faceentry.zenny.data.domain.Frequency
 import com.faceentry.zenny.data.domain.RecurringTransaction
 import com.faceentry.zenny.data.domain.TransactionType
+import com.faceentry.zenny.data.local.InMemoryPreferencesStore
+import com.faceentry.zenny.data.local.PreferencesStore
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyApi
 import com.faceentry.zenny.testing.RecordedRequests
@@ -15,6 +17,8 @@ import com.faceentry.zenny.testing.recurringJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -24,6 +28,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class RecurringRepositoryTest {
+    private val today = LocalDate(2026, 10, 5)
 
     private fun repository(api: ZennyApi): RecurringRepository {
         val payments = PaymentMethodRepository(api)
@@ -90,7 +95,7 @@ class RecurringRepositoryTest {
         })
         repo.refresh()
 
-        val result = repo.logDue("4", LocalDate(2026, 10, 2))
+        val result = repo.logDue("4", LocalDate(2026, 10, 2), today)
 
         assertIs<ApiResult.Success<*>>(result)
         val post = recorded.all.single { it.method == HttpMethod.Post }
@@ -120,7 +125,7 @@ class RecurringRepositoryTest {
         })
         repo.refresh()
 
-        repo.logDue("4", LocalDate(2026, 10, 2))
+        repo.logDue("4", LocalDate(2026, 10, 2), today)
 
         assertTrue(recorded.all.none { it.method == HttpMethod.Post })
         assertEquals(HttpMethod.Patch, recorded.last.method)
@@ -142,7 +147,7 @@ class RecurringRepositoryTest {
         })
         repo.refresh()
 
-        repo.logDue("4", LocalDate(2026, 10, 2))
+        repo.logDue("4", LocalDate(2026, 10, 2), today)
 
         assertTrue(recorded.all.single { it.method == HttpMethod.Post }.bodyText().contains(""""payment_method_id":"6""""))
     }
@@ -159,7 +164,7 @@ class RecurringRepositoryTest {
         })
         repo.refresh()
 
-        val result = repo.logDue("4", LocalDate(2026, 10, 2))
+        val result = repo.logDue("4", LocalDate(2026, 10, 2), today)
 
         assertIs<ApiResult.Failure>(result)
         assertTrue(recorded.all.none { it.method == HttpMethod.Patch })
@@ -180,7 +185,7 @@ class RecurringRepositoryTest {
         })
         repo.refresh()
 
-        repo.logDue("4", LocalDate(2026, 10, 2))
+        repo.logDue("4", LocalDate(2026, 10, 2), today)
 
         assertEquals("""{"is_active":false}""", recorded.last.bodyText())
         assertFalse(repo.recurring.value.single().isActive)
@@ -197,5 +202,152 @@ class RecurringRepositoryTest {
         repo.delete("4")
 
         assertEquals(listOf("5"), repo.recurring.value.map { it.id })
+    }
+
+    /** A small server: one monthly bill and the entries logged from it. */
+    private class BillServer(var nextDue: String, var isActive: Boolean = true, val start: String = nextDue, val end: String? = null, entries: List<Pair<Int, String>> = emptyList()) {
+        val entries = entries.toMutableList()
+        val recorded = RecordedRequests()
+        var patchFails = false
+        private var nextId = 50
+
+        private fun entry(id: Int, on: String) = expenseJson(id, amount = "1590", occurredOn = on).dropLast(1) + ""","recurring_transaction_id":4}"""
+        private fun rule() = recurringJson(4, startDate = start, nextDueOn = nextDue, endDate = end, isActive = isActive)
+
+        val api = testApi(recorded = recorded) { request ->
+            val body = if (request.method == HttpMethod.Post || request.method == HttpMethod.Patch) request.bodyText() else ""
+            fun field(name: String) = Regex(""""$name":"?([^",}]+)""").find(body)?.groupValues?.get(1)
+            when {
+                request.method == HttpMethod.Post -> {
+                    val made = nextId++ to field("spent_on")!!
+                    this@BillServer.entries += made
+                    json("""{"data":${entry(made.first, made.second)}}""", HttpStatusCode.Created)
+                }
+                request.method == HttpMethod.Delete -> {
+                    val id = request.url.encodedPath.substringAfterLast('/').toInt()
+                    this@BillServer.entries.removeAll { it.first == id }
+                    json("", HttpStatusCode.NoContent)
+                }
+                request.method == HttpMethod.Patch && patchFails -> json("{}", HttpStatusCode.UnprocessableEntity)
+                request.method == HttpMethod.Patch -> {
+                    field("next_due_on")?.let { nextDue = it }
+                    field("is_active")?.let { isActive = it == "true" }
+                    json("""{"data":${rule()}}""")
+                }
+                "recurring" in request.url.encodedPath -> json(listJson(rule()))
+                else -> json(listJson(*this@BillServer.entries.map { entry(it.first, it.second) }.toTypedArray()))
+            }
+        }
+
+        fun repository(preferences: PreferencesStore = InMemoryPreferencesStore()) =
+            RecurringRepository(api, TransactionRepository(api), PaymentMethodRepository(api), preferences)
+
+        val posts get() = recorded.all.count { it.method == HttpMethod.Post }
+    }
+
+    private val december8 = LocalDate(2026, 12, 8)
+    private val december15 = LocalDate(2026, 12, 15)
+
+    @Test
+    fun `paying early records today`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+
+        val logged = assertIs<ApiResult.Success<LoggedDue?>>(repo.logDue("4", december15, december8)).value!!
+
+        assertTrue(""""spent_on":"2026-12-08"""" in server.recorded.all.single { it.method == HttpMethod.Post }.bodyText())
+        assertEquals("""{"next_due_on":"2027-01-15"}""", server.recorded.last.bodyText())
+        assertEquals("50", logged.transactionId)
+        assertEquals(december15, logged.before.nextDueOn)
+    }
+
+    @Test
+    fun `paying late records the due date`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+
+        repo.logDue("4", december15, LocalDate(2026, 12, 20))
+
+        assertEquals(listOf(50 to "2026-12-15"), server.entries)
+    }
+
+    @Test
+    fun `two quick taps log once`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+
+        val results = List(2) { async { repo.logDue("4", december15, december8) } }.awaitAll()
+
+        assertEquals(1, server.posts)
+        assertEquals(1, results.count { (it as ApiResult.Success).value != null })
+    }
+
+    @Test
+    fun `a retry after a failed patch does not log twice`() = runTest {
+        val preferences = InMemoryPreferencesStore()
+        val server = BillServer("2026-12-15").apply { patchFails = true }
+        val repo = server.repository(preferences).apply { refresh() }
+        assertIs<ApiResult.Failure>(repo.logDue("4", december15, december8))
+        assertIs<ApiResult.Failure>(repo.logDue("4", december15, december8))
+
+        // The app was closed in between, and it is another day.
+        server.patchFails = false
+        val logged = server.repository(preferences).apply { refresh() }.logDue("4", december15, LocalDate(2026, 12, 9))
+
+        assertEquals("50", assertIs<ApiResult.Success<LoggedDue?>>(logged).value?.transactionId)
+        assertEquals(1, server.posts)
+        assertEquals("2027-01-15", server.nextDue)
+    }
+
+    @Test
+    fun `an entry deleted after a failed patch is logged again`() = runTest {
+        val server = BillServer("2026-12-15").apply { patchFails = true }
+        val transactions = TransactionRepository(server.api)
+        val repo = RecurringRepository(server.api, transactions, PaymentMethodRepository(server.api)).apply { refresh() }
+        repo.logDue("4", december15, december8)
+        transactions.delete("50")
+        server.patchFails = false
+
+        repo.logDue("4", december15, december8)
+
+        assertEquals(listOf(51), server.entries.map { it.first })
+    }
+
+    @Test
+    fun `changing a bills date never hides a real one`() = runTest {
+        val server = BillServer("2026-12-20", entries = listOf(9 to "2026-11-25"))
+        val repo = server.repository().apply { refresh() }
+
+        repo.logDue("4", LocalDate(2026, 12, 20), december8)
+
+        assertEquals(1, server.posts)
+    }
+
+    @Test
+    fun `undo deletes the entry and restores the due date`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+        val logged = (repo.logDue("4", december15, december8) as ApiResult.Success).value!!
+
+        assertIs<ApiResult.Success<Unit>>(repo.undoLog(logged))
+
+        assertTrue(server.entries.isEmpty())
+        assertEquals("2026-12-15", server.nextDue)
+        assertEquals(december15, repo.recurring.value.single().nextDueOn)
+        repo.logDue("4", december15, december8)
+        assertEquals(1, server.entries.size)
+    }
+
+    @Test
+    fun `undo restores the last one before the end date`() = runTest {
+        val server = BillServer("2026-12-15", end = "2026-12-31")
+        val repo = server.repository().apply { refresh() }
+        val logged = (repo.logDue("4", december15, december8) as ApiResult.Success).value!!
+        assertFalse(server.isActive)
+
+        repo.undoLog(logged)
+
+        assertTrue(server.isActive)
+        assertTrue(repo.recurring.value.single().isActive)
     }
 }

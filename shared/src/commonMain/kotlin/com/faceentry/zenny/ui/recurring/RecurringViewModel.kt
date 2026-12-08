@@ -112,7 +112,7 @@ class RecurringViewModel(
 
         _state.update { it.copy(loggingId = id, logError = null) }
         viewModelScope.launch {
-            val error = recurring.logDue(id, due.dueOn).errorOrNull()
+            val error = recurring.logDue(id, due.dueOn, today()).errorOrNull()
             _state.update { it.copy(loggingId = null, logError = error?.toMessage()) }
         }
     }
