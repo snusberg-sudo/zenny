@@ -1,8 +1,12 @@
 package com.faceentry.zenny.ui.transaction
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,29 +19,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.ui.theme.ZennyTheme
+import com.faceentry.zenny.ui.theme.inkTween
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
@@ -165,6 +176,57 @@ fun AmountKeypad(onKey: (AmountKey) -> Unit, onDone: () -> Unit) {
                 style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold),
                 color = colors.onPrimary
             )
+        }
+    }
+}
+
+/** Digits for an amount. A hardware keyboard types into it too, and its Enter is [onEnter]. */
+@Composable
+fun AmountKeys(onKey: (AmountKey) -> Unit, onEnter: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = ZennyTheme.graphite
+    val haptics = LocalHapticFeedback.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val height = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * .064f).toDp() }.coerceIn(44.dp, 56.dp)
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .onKeyEvent { event ->
+                val key = amountKeyFor(event.key)
+                when {
+                    event.type != KeyEventType.KeyDown -> false
+                    key != null -> { onKey(key); true }
+                    event.key == Key.Enter || event.key == Key.NumPadEnter -> { onEnter(); true }
+                    else -> false
+                }
+            }
+            .focusable()
+    ) {
+        KeypadRows.forEach { row ->
+            Row {
+                row.forEach { label ->
+                    val source = remember { MutableInteractionSource() }
+                    val pressed by source.collectIsPressedAsState()
+                    // Lights up at once and fades after.
+                    val back by animateColorAsState(if (pressed) colors.tile else colors.tile.copy(alpha = 0f), inkTween(if (pressed) 0 else 250, LinearOutSlowInEasing))
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(height)
+                            .drawBehind { drawRoundRect(back, cornerRadius = CornerRadius(14.dp.toPx())) }
+                            .clickable(source, indication = null, role = Role.Button) {
+                                haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                onKey(if (label == null) AmountKey.Backspace else AmountKey.Digits(label))
+                            },
+                        Alignment.Center
+                    ) {
+                        if (label == null) Icon(painterResource(Res.drawable.ic_backspace), stringResource(Res.string.keypad_backspace), Modifier.size(24.dp), colors.ink)
+                        else Text(label, color = colors.ink, style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.SemiBold))
+                    }
+                }
+            }
         }
     }
 }

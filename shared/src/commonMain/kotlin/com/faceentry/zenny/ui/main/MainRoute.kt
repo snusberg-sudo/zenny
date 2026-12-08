@@ -34,13 +34,13 @@ import com.faceentry.zenny.ui.recurring.DueRoute
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockRect
 import com.faceentry.zenny.ui.stage.rememberStageState
+import com.faceentry.zenny.ui.theme.ZennyTheme
+import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
 import kotlinx.datetime.LocalDate
 
 @Composable
 fun MainRoute(
-    onAdd: () -> Unit,
-    onEdit: (String) -> Unit,
     onBills: () -> Unit,
     settings: @Composable () -> Unit
 ) {
@@ -72,11 +72,15 @@ fun MainRoute(
     LaunchedEffect(state.error) { state.error?.let { if (state.hasEntries) undo.say(it) } }
     val leftLine = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val density = LocalDensity.current.density
+    val ink = ZennyTheme.graphite.ink
 
-    val actions = remember(vm, onAdd, onBills) {
+    val actions = remember(vm, onBills) {
         MainActions(
             onTab = vm::showTab,
-            onAdd = onAdd,
+            onAdd = {
+                undo.dismiss()
+                overlays.push(Overlay.Add())
+            },
             onBlock = { key ->
                 when (key) {
                     is BlockKey.Entry -> overlays.push(Overlay.Purchase(key.id))
@@ -111,7 +115,7 @@ fun MainRoute(
     Box(Modifier.fillMaxSize()) {
         // Out of reach for a screen reader while something covers it.
         Box(if (overlays.open.isEmpty()) Modifier else Modifier.clearAndSetSemantics { }) {
-            MainScreen(state, vm.search, stage, actions, settings = settings)
+            MainScreen(state, vm.search, stage, actions, adding = overlays.open.any { it.overlay == Overlay.Add() }, settings = settings)
         }
         OverlayHost(
             overlays,
@@ -120,9 +124,20 @@ fun MainRoute(
         ) { open ->
             val close = { overlays.close(open.key) }
             when (val page = open.overlay) {
-                is Overlay.Purchase -> TransactionDetailRoute(page.id, onBack = close, onEdit = { onEdit(page.id) })
+                is Overlay.Purchase -> TransactionDetailRoute(page.id, onBack = close, onEdit = { overlays.push(Overlay.Add(editId = page.id)) })
                 is Overlay.Due -> DueRoute(page.ruleId, page.on, close) { id -> overlays.close(open.key, id?.let { BlockKey.Entry(it) }) }
                 Overlay.Left -> LeftScreen(state.budget, close)
+                is Overlay.Add -> AddTransactionRoute(
+                    page.editId, page.income,
+                    isOpen = open in overlays.open,
+                    onClose = close,
+                    onScan = { overlays.push(Overlay.Scan) },
+                    onSaving = { day, button ->
+                        vm.reveal(day)
+                        stage.growNextFrom(button?.rectInRoot(density, corner = 16f), ink)
+                    },
+                    onFailed = { stage.growNextFrom(null, ink) }
+                )
                 else -> Unit
             }
         }

@@ -3,6 +3,7 @@ package com.faceentry.zenny.ui.transaction
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.faceentry.zenny.data.domain.TransactionType
 import androidx.compose.foundation.text.input.clearText
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
@@ -17,6 +18,8 @@ import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.paymentMethodJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import zenny.shared.generated.resources.Res
@@ -25,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 /** [AddTransactionViewModel] given a transaction to edit. */
 class EditTransactionViewModelTest : MainDispatcherTest() {
@@ -34,6 +38,8 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
         occurredOn = "2026-09-07", counterparty = "Gyomu Super", memo = "Weekly shop",
         items = """[{"name":"Milk","unit_price":"218.00","quantity":"2.000","tax_rate":8,"sort_order":0}]"""
     )
+
+    private val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE)
 
     private class Setup(val vm: AddTransactionViewModel, val transactions: TransactionRepository, val recorded: RecordedRequests)
 
@@ -49,7 +55,7 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
             }
         }
         val repo = TransactionRepository(api)
-        val vm = AddTransactionViewModel(repo, CategoryRepository(api), PaymentMethodRepository(api), editingId = id) { today }
+        val vm = AddTransactionViewModel(repo, CategoryRepository(api), PaymentMethodRepository(api), undo, editingId = id) { today }
         return Setup(vm, repo, recorded)
     }
 
@@ -57,13 +63,13 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
         state.awaitState { !it.categoriesLoading && !it.paymentMethodsLoading && (it.prefilled || it.loadError != null) }
 
     @Test
-    fun `loads the transaction into the form with the keypad down`() = runTest {
+    fun `editing starts with details open`() = runTest {
         val s = setup()
 
         val state = s.vm.loaded()
 
         assertTrue(state.isEditing)
-        assertFalse(state.keypadOpen)
+        assertTrue(state.detailsOpen)
         assertEquals(3480L, state.amountYen)
         assertEquals("2", state.categoryId)
         assertEquals("2", state.paymentMethodId)
@@ -78,7 +84,7 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
         s.vm.loaded()
 
         val again = AddTransactionViewModel(s.transactions, CategoryRepository(testApi { json(listJson()) }),
-            PaymentMethodRepository(testApi { json(listJson()) }), editingId = "7") { today }
+            PaymentMethodRepository(testApi { json(listJson()) }), undo, editingId = "7") { today }
 
         assertTrue(again.state.value.prefilled)
         assertEquals(3480L, again.state.value.amountYen)
@@ -94,7 +100,7 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
         s.vm.memo.clearText()
         s.vm.save()
 
-        s.vm.state.awaitState { it.saved }
+        s.vm.state.awaitState { it.savedId != null }
         val patch = s.recorded.all.single { it.method == HttpMethod.Patch }
         assertEquals("/api/expenses/7", patch.url.encodedPath)
         assertEquals("""{"category_id":"1","memo":""}""", patch.bodyText())
@@ -137,7 +143,7 @@ class EditTransactionViewModelTest : MainDispatcherTest() {
 
         s.vm.items.single().quantity.setTextAndPlaceCursorAtEnd("3")
         s.vm.save()
-        s.vm.state.awaitState { it.saved }
+        s.vm.state.awaitState { it.savedId != null }
 
         assertEquals(
             """{"items":[{"name":"Milk","unit_price":218,"quantity":3.0,"line_total":654,"tax_rate":8,"sort_order":0}]}""",

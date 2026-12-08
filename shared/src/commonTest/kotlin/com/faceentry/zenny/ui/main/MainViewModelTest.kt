@@ -193,4 +193,35 @@ class MainViewModelTest : MainDispatcherTest() {
 
         assertEquals(config, vm.state.awaitState { it.home == config }.home)
     }
+
+    @Test
+    fun `a new entry is shown where it lands`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.showTab(MainTab.Settings)
+        vm.showMonth(nov(1))
+        vm.setFilter(ActivityFilter.Bills)
+
+        vm.reveal(dec(8))
+
+        val state = vm.state.value
+        assertEquals(MainTab.Home, state.tab)
+        assertEquals(dec(1), state.ledger.month)
+        assertEquals(ActivityFilter.All, state.filter)
+    }
+
+    @Test
+    fun `an older entry does not change the month`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+        vm.showTab(MainTab.Activity)
+        vm.search.setTextAndPlaceCursorAtEnd("soba")
+        vm.onSearchChanged()
+
+        vm.reveal(nov(3))
+
+        assertEquals(MainTab.Activity, vm.state.value.tab)
+        assertEquals(dec(1), vm.state.value.ledger.month)
+        assertFalse(vm.state.value.searching)
+    }
 }

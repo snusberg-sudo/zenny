@@ -6,8 +6,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -221,6 +225,8 @@ private fun SheetLayer(isOpen: Boolean, onClose: () -> Unit, onGone: () -> Unit,
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 8.dp)
                 .fillMaxWidth()
                 .graphicsLayer { translationY = (1 - up.value) * size.height * 1.02f }
                 .background(colors.paper, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))

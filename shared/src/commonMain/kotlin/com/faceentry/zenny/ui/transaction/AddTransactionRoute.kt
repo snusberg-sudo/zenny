@@ -4,65 +4,80 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.faceentry.zenny.LocalAppContainer
-import com.faceentry.zenny.ui.scan.rememberReceiptScanner
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
-/** [onDone] leaves the screen, after a save or when closed. With [transactionId] the form edits that transaction. */
+/**
+ * With [editId] the sheet edits that entry. [onSaving] gets the day and the button a new entry's row will come
+ * out of, just before it is sent; [onFailed] means it won't.
+ */
 @Composable
-fun AddTransactionRoute(onDone: () -> Unit, transactionId: String? = null) {
+fun AddTransactionRoute(
+    editId: String?,
+    income: Boolean,
+    isOpen: Boolean,
+    onClose: () -> Unit,
+    onScan: () -> Unit,
+    onSaving: (LocalDate, LayoutCoordinates?) -> Unit,
+    onFailed: () -> Unit
+) {
     val container = LocalAppContainer.current
-    val viewModel: AddTransactionViewModel = viewModel {
+    val vm = viewModel {
         AddTransactionViewModel(
-            container.transactionRepository,
-            container.categoryRepository,
-            container.paymentMethodRepository,
-            editingId = transactionId
+            container.transactionRepository, container.categoryRepository, container.paymentMethodRepository, container.undoCenter,
+            editingId = editId, startAsIncome = income
         )
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state by vm.state.collectAsStateWithLifecycle()
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val scanner = rememberReceiptScanner(onReading = viewModel::onScanReading, onResult = viewModel::onScanResult)
+    val focus = LocalFocusManager.current
+    val button = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
-    LaunchedEffect(state.saved) {
-        if (state.saved) {
-            viewModel.onSavedHandled()
-            onDone()
-        }
-    }
+    LaunchedEffect(state.savedId) { if (state.savedId != null) onClose() }
+    LaunchedEffect(state.saveError) { if (state.saveError != null) onFailed() }
+    // Back leaves the details first, unless the sheet opened with them.
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = isOpen && state.detailsOpen && editId == null) { vm.openKeypad() }
 
-    AddTransactionScreen(
-        state = state,
-        today = today,
-        counterparty = viewModel.counterparty,
-        memo = viewModel.memo,
-        items = viewModel.items,
-        onClose = onDone,
-        onOpenKeypad = viewModel::openKeypad,
-        onCloseKeypad = viewModel::closeKeypad,
-        onKey = viewModel::onKey,
-        onSelectType = viewModel::selectType,
-        onSelectCategory = viewModel::selectCategory,
-        onSelectPaymentMethod = viewModel::selectPaymentMethod,
-        onOpenDatePicker = viewModel::openDatePicker,
-        onAddItem = viewModel::addItem,
-        onRemoveItem = viewModel::removeItem,
-        onScan = scanner::scan,
-        onDismissScanNote = viewModel::dismissScanNote,
-        onRetry = viewModel::retry,
-        onSave = viewModel::save
-    )
-
-    if (state.datePickerOpen) {
-        TransactionDatePicker(
-            selected = state.occurredOn,
-            today = today,
-            onPick = viewModel::setDate,
-            onDismiss = viewModel::dismissDatePicker
+    val actions = remember(vm, onClose, onScan, onSaving) {
+        AddActions(
+            onClose = onClose,
+            onType = vm::selectType,
+            onKey = vm::onKey,
+            onAmount = {
+                focus.clearFocus()
+                vm.openKeypad()
+            },
+            onDetails = {
+                focus.clearFocus()
+                vm.toggleDetails()
+            },
+            onCategory = vm::selectCategory,
+            onPayment = vm::selectPaymentMethod,
+            onDate = {
+                focus.clearFocus()
+                vm.openDatePicker()
+            },
+            onAddItem = vm::addItem,
+            onRemoveItem = vm::removeItem,
+            onRetry = vm::retry,
+            onSave = {
+                focus.clearFocus()
+                if (vm.save() && editId == null) onSaving(vm.state.value.occurredOn, button[0])
+            },
+            onButtonPlaced = { button[0] = it }
         )
     }
+    AddSheet(state, today, vm.counterparty, vm.memo, vm.items, actions)
+
+    if (state.datePickerOpen) TransactionDatePicker(state.occurredOn, today, vm::setDate, vm::dismissDatePicker)
 }

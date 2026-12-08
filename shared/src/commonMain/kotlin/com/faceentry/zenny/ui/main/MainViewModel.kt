@@ -108,6 +108,21 @@ class MainViewModel(
 
     fun setFilter(filter: ActivityFilter) = rebuild { it.copy(filter = filter) }
 
+    /** Makes sure something added on [day] will be seen: nothing filtered out, and this month if that is where it goes. */
+    fun reveal(day: LocalDate) {
+        search.clearText()
+        rebuild {
+            val here = today().monthStart()
+            val month = if (day.monthStart() == here) here else it.ledger.month
+            it.copy(
+                tab = if (it.tab == MainTab.Settings) MainTab.Home else it.tab,
+                ledger = it.ledger.copy(month = month),
+                filter = ActivityFilter.All,
+                statsDay = if (day.monthStart() == month) day else it.statsDay
+            )
+        }
+    }
+
     fun onSearchChanged() = rebuild()
 
     fun onResume() = rebuild()

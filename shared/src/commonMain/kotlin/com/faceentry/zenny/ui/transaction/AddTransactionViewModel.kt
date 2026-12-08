@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.Transaction
 import com.faceentry.zenny.data.domain.PaymentMethod
@@ -15,6 +16,7 @@ import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.errorOrNull
+import com.faceentry.zenny.data.remote.map
 import com.faceentry.zenny.data.remote.toMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 import com.faceentry.zenny.data.receipt.ScannedReceipt
 import com.faceentry.zenny.data.receipt.assembleLines
 import com.faceentry.zenny.data.receipt.parseReceipt
+import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.scan.ScanResult
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -37,6 +40,7 @@ import zenny.shared.generated.resources.expense_err_amount
 import zenny.shared.generated.resources.expense_err_category
 import zenny.shared.generated.resources.expense_err_payment
 import zenny.shared.generated.resources.items_err_over
+import zenny.shared.generated.resources.main_added
 import zenny.shared.generated.resources.transaction_not_found
 import kotlin.time.Clock
 
@@ -75,19 +79,20 @@ data class AddTransactionUiState(
     val loadError: StringResource? = null,
     val categoryId: String? = null,
     val paymentMethodId: String? = null,
-    /** New transactions start with the keypad up, since the amount is the one thing always entered. */
-    val keypadOpen: Boolean = true,
+    /** Shop, date, note and items, in the keypad's place. A new entry starts with the keypad, an edit with these. */
+    val detailsOpen: Boolean = false,
     val datePickerOpen: Boolean = false,
     val saving: Boolean = false,
     val saveError: StringResource? = null,
-    /** One-shot: the route navigates away and calls [AddTransactionViewModel.onSavedHandled]. */
-    val saved: Boolean = false,
+    /** The entry, once it is saved. */
+    val savedId: String? = null,
     /** A scanned page is being read. */
     val scanning: Boolean = false,
     /** What the last scan did, shown above the form until the next one. */
     val scanNote: ScanNote? = null
 ) {
     val amountYen: Long get() = amountDigits.toLongOrNull() ?: 0L
+    val keypadOpen: Boolean get() = !detailsOpen
     val isEditing: Boolean get() = editingId != null
     val isIncome: Boolean get() = type == TransactionType.Income
 }
@@ -96,8 +101,10 @@ class AddTransactionViewModel(
     private val transactions: TransactionRepository,
     private val categoryRepository: CategoryRepository,
     private val paymentMethodRepository: PaymentMethodRepository,
+    private val undo: UndoCenter,
     /** Set to edit that transaction instead of adding one. */
     private val editingId: String? = null,
+    startAsIncome: Boolean = false,
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 ) : ViewModel() {
     val counterparty = TextFieldState()
@@ -107,9 +114,13 @@ class AddTransactionViewModel(
     val items: SnapshotStateList<ItemFields> = mutableStateListOf()
     private var nextItemKey = 0L
 
-    // An edit starts with the keypad down: the amount is already there, and usually not what changes.
     private val _state = MutableStateFlow(
-        AddTransactionUiState(occurredOn = today(), editingId = editingId, keypadOpen = editingId == null)
+        AddTransactionUiState(
+            occurredOn = today(),
+            type = if (startAsIncome) TransactionType.Income else TransactionType.Expense,
+            editingId = editingId,
+            detailsOpen = editingId != null
+        )
     )
     val state: StateFlow<AddTransactionUiState> = _state.asStateFlow()
 
@@ -190,9 +201,9 @@ class AddTransactionViewModel(
         state.copy(amountDigits = state.amountDigits.withKey(key), saveError = null)
     }
 
-    fun openKeypad() = _state.update { it.copy(keypadOpen = true) }
+    fun openKeypad() = _state.update { it.copy(detailsOpen = false) }
 
-    fun closeKeypad() = _state.update { it.copy(keypadOpen = false) }
+    fun toggleDetails() = _state.update { it.copy(detailsOpen = !it.detailsOpen) }
 
     /** New transactions only; switching starts the category and payment picks over for that type. */
     fun selectType(type: TransactionType) {
@@ -208,16 +219,17 @@ class AddTransactionViewModel(
 
     fun selectPaymentMethod(id: String) = _state.update { it.copy(paymentMethodId = id, saveError = null) }
 
-    fun openDatePicker() = _state.update { it.copy(datePickerOpen = true, keypadOpen = false) }
+    fun openDatePicker() = _state.update { it.copy(datePickerOpen = true) }
 
     fun dismissDatePicker() = _state.update { it.copy(datePickerOpen = false) }
 
     fun setDate(date: LocalDate) = _state.update { it.copy(occurredOn = date, datePickerOpen = false) }
 
-    fun save() {
+    /** False when there is nothing to wait for: something is missing, or it is already being saved. */
+    fun save(): Boolean {
         val current = _state.value
-        if (current.saving || current.saved) return
-        if (current.isEditing && !current.prefilled) return
+        if (current.saving || current.savedId != null) return false
+        if (current.isEditing && !current.prefilled) return false
 
         val categoryId = current.categoryId
         val paymentMethodId = current.paymentMethodId
@@ -229,32 +241,46 @@ class AddTransactionViewModel(
             else -> itemError
         }
         if (error != null || categoryId == null || paymentMethodId == null) {
-            // A missing amount reopens the keypad, which is where it gets fixed.
-            _state.update { it.copy(saveError = error, keypadOpen = error == Res.string.expense_err_amount) }
-            return
+            // Open the place where it gets fixed.
+            _state.update {
+                it.copy(saveError = error, detailsOpen = if (error == Res.string.expense_err_amount) false else it.detailsOpen || error == itemError)
+            }
+            return false
         }
 
-        _state.update { it.copy(saving = true, saveError = null, keypadOpen = false) }
+        _state.update { it.copy(saving = true, saveError = null) }
         val merchantText = counterparty.text.toString().trim().ifEmpty { null }
         val memoText = memo.text.toString().trim().ifEmpty { null }
         viewModelScope.launch {
             val result = if (editingId != null) {
                 transactions.update(editingId, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText, itemList)
+                    .map { editingId }
             } else {
                 transactions.create(current.type, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText, itemList)
+                    .map { it.id.also { id -> offerUndo(id, current) } }
             }
             _state.update {
                 when (result) {
-                    is ApiResult.Success -> it.copy(saving = false, saved = true)
+                    is ApiResult.Success -> it.copy(saving = false, savedId = result.value)
                     is ApiResult.Failure -> it.copy(saving = false, saveError = result.error.toMessage())
                 }
             }
         }
+        return true
     }
+
+    private fun offerUndo(id: String, saved: AddTransactionUiState) = undo.offer(
+        Res.string.main_added,
+        listOf("¥" + saved.amountYen.groupedDigits(), saved.categories.firstOrNull { it.id == saved.categoryId }?.name.orEmpty()),
+        undo = {
+            transactions.hide(id)
+            transactions.commitDelete(id)
+        }
+    )
 
     fun addItem() {
         items += ItemFields(nextItemKey++)
-        _state.update { it.copy(keypadOpen = false, saveError = null) }
+        _state.update { it.copy(detailsOpen = true, saveError = null) }
     }
 
     fun removeItem(key: Long) {
@@ -273,7 +299,7 @@ class AddTransactionViewModel(
         return valid to null
     }
 
-    fun onScanReading() = _state.update { it.copy(scanning = true, keypadOpen = false) }
+    fun onScanReading() = _state.update { it.copy(scanning = true, detailsOpen = true) }
 
     fun onScanResult(result: ScanResult) {
         when (result) {
@@ -306,7 +332,7 @@ class AddTransactionViewModel(
             switched.copy(
                 amountDigits = total ?: it.amountDigits,
                 occurredOn = receipt.date ?: it.occurredOn,
-                keypadOpen = false,
+                detailsOpen = true,
                 scanning = false,
                 saveError = null,
                 scanNote = if (total == null) ScanNote.NoTotal else ScanNote.Filled
@@ -315,8 +341,6 @@ class AddTransactionViewModel(
     }
 
     fun dismissScanNote() = _state.update { it.copy(scanNote = null) }
-
-    fun onSavedHandled() = _state.update { it.copy(saved = false) }
 
     /** Narrows to [AddTransactionUiState.type]'s categories; keeps the pick if it is among them, else the first. */
     private fun AddTransactionUiState.withCategories(list: List<Category>): AddTransactionUiState {

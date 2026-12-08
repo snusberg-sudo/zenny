@@ -23,11 +23,8 @@ import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
 import com.faceentry.zenny.navigation.AddRecurring
-import com.faceentry.zenny.navigation.AddTransaction
 import com.faceentry.zenny.navigation.Categories
 import com.faceentry.zenny.navigation.EditRecurring
-import com.faceentry.zenny.navigation.EditTransaction
-import com.faceentry.zenny.navigation.TransactionDetail
 import com.faceentry.zenny.navigation.MainShell
 import com.faceentry.zenny.navigation.PaymentMethods
 import com.faceentry.zenny.navigation.Recurring
@@ -35,8 +32,6 @@ import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
-import com.faceentry.zenny.ui.transaction.AddTransactionRoute
-import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
 import com.faceentry.zenny.ui.main.MainRoute
 import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
@@ -107,8 +102,6 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
             }
             entry<MainShell> {
                 MainRoute(
-                    onAdd = { backStack.add(AddTransaction) },
-                    onEdit = { id -> backStack.add(EditTransaction(id)) },
                     onBills = { backStack.add(Recurring) }
                 ) {
                     SettingsRoute(
@@ -153,28 +146,6 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     NavDisplay.popTransitionSpec { ZennyMotion.pop() }
             ) { key ->
                 RecurringEditRoute(onDone = { backStack.removeLastOrNull() }, recurringId = key.id)
-            }
-            entry<AddTransaction>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) {
-                AddTransactionRoute(onDone = { backStack.removeLastOrNull() })
-            }
-            entry<TransactionDetail>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) { key ->
-                TransactionDetailRoute(
-                    transactionId = key.id,
-                    onBack = { backStack.removeLastOrNull() },
-                    onEdit = { backStack.add(EditTransaction(key.id)) }
-                )
-            }
-            entry<EditTransaction>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) { key ->
-                AddTransactionRoute(onDone = { backStack.removeLastOrNull() }, transactionId = key.id)
             }
         }
     )

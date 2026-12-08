@@ -379,4 +379,20 @@
     <string name="main_other_income">その他の収入</string>
     <string name="main_spent_since">その後の支出</string>
     <string name="main_bills_before">給料日までの固定費</string>
+    <string name="main_added">%2$sに%1$sを追加しました</string>
+    <string name="main_add_yen">%1$sを追加</string>
+    <string name="main_adding">追加中…</string>
+    <string name="main_saving">保存中…</string>
+    <string name="main_purchase">支出</string>
+    <string name="main_income">収入</string>
+    <string name="main_scan">スキャン</string>
+    <string name="main_add_details">詳細を追加</string>
+    <string name="main_close_details">キーパッドに戻る</string>
+    <string name="main_shop">お店</string>
+    <string name="main_from">入金元</string>
+    <string name="main_edit_purchase">支出を編集</string>
+    <string name="main_edit_income">収入を編集</string>
+    <string name="main_items_one">1点</string>
+    <string name="main_items_many">%1$s点</string>
+    <string name="main_add_item">品目を追加</string>
 </resources>
