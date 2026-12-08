@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -78,7 +79,8 @@ import zenny.shared.generated.resources.main_yesterday
 
 class AddActions(
     val onClose: () -> Unit = {},
-    val onScan: (() -> Unit)? = null,
+    /** Gets where its button is. */
+    val onScan: (LayoutCoordinates) -> Unit = {},
     val onType: (TransactionType) -> Unit = {},
     val onKey: (AmountKey) -> Unit = {},
     val onAmount: () -> Unit = {},
@@ -124,8 +126,9 @@ fun AddSheet(
         }
         Spacer(Modifier.weight(1f))
         // Receipts are expenses; income has nothing to scan.
-        if (actions.onScan != null && !state.isIncome && !state.isEditing) {
-            Row(Modifier.height(44.dp).quietClick(onClick = actions.onScan).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        if (!state.isIncome && !state.isEditing) {
+            val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            Row(Modifier.onGloballyPositioned { place[0] = it }.height(44.dp).quietClick { place[0]?.let(actions.onScan) }.padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(painterResource(Res.drawable.ic_line_scan), null, Modifier.size(20.dp), colors.ink)
                 Text(stringResource(Res.string.main_scan), color = colors.ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }

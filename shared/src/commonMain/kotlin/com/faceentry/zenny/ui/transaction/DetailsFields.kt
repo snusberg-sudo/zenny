@@ -17,8 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,9 +63,7 @@ import zenny.shared.generated.resources.income_no_categories
 import zenny.shared.generated.resources.items_name_label
 import zenny.shared.generated.resources.items_name_placeholder
 import zenny.shared.generated.resources.items_price_label
-import zenny.shared.generated.resources.items_price_placeholder
 import zenny.shared.generated.resources.items_quantity_label
-import zenny.shared.generated.resources.items_quantity_placeholder
 import zenny.shared.generated.resources.items_remove
 import zenny.shared.generated.resources.items_unitemized
 import zenny.shared.generated.resources.main_add_item
@@ -160,7 +160,7 @@ fun DateField(label: String, date: LocalDate, onClick: () -> Unit) = Column(Modi
     ) { Text(date.fullDate(dateStyle()), color = colors.ink, style = MaterialTheme.typography.bodyLarge) }
 }
 
-/** Each item is two lines, so its name keeps its width on a narrow phone. */
+/** One line an item: its name, how many, and the price of one. */
 @Composable
 fun ItemRows(items: List<ItemFields>, amountYen: Long, onAdd: () -> Unit, onRemove: (Long) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
     val colors = ZennyTheme.graphite
@@ -182,59 +182,58 @@ private val ItemName = InputTransformation.maxLength(60)
 @Composable
 private fun ItemRow(number: Int, row: ItemFields, onRemove: () -> Unit) {
     val colors = ZennyTheme.graphite
-    Column(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SmallField(
+    Column {
+        Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            PlainField(
                 row.name, stringResource(Res.string.items_name_label, number), stringResource(Res.string.items_name_placeholder), ItemName,
-                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), Modifier.weight(1f)
+                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), Modifier.weight(1f), TextAlign.Start
+            )
+            PlainField(
+                row.quantity, stringResource(Res.string.items_quantity_label, number), "1", QuantityInput,
+                KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), Modifier.width(40.dp), TextAlign.End, quiet = true
+            )
+            Text("×", Modifier.padding(horizontal = 5.dp), colors.soft, style = MaterialTheme.typography.bodySmall)
+            PlainField(
+                row.unitPrice, stringResource(Res.string.items_price_label, number), "¥0", YenInput,
+                KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), Modifier.width(76.dp), TextAlign.End,
+                output = { if (length > 0) insert(0, "¥") }
             )
             Box(Modifier.offset(x = 12.dp).size(44.dp).quietClick(onClick = onRemove), Alignment.Center) {
-                Icon(painterResource(Res.drawable.ic_line_close), stringResource(Res.string.items_remove, number), Modifier.size(18.dp), colors.soft)
+                Icon(painterResource(Res.drawable.ic_line_close), stringResource(Res.string.items_remove, number), Modifier.size(16.dp), colors.soft)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SmallField(
-                row.unitPrice, stringResource(Res.string.items_price_label, number), stringResource(Res.string.items_price_placeholder), YenInput,
-                KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), Modifier.width(116.dp), prefix = "¥"
-            )
-            Text("×", Modifier.padding(horizontal = 10.dp), colors.soft, style = MaterialTheme.typography.bodyLarge)
-            SmallField(
-                row.quantity, stringResource(Res.string.items_quantity_label, number), stringResource(Res.string.items_quantity_placeholder), QuantityInput,
-                KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next), Modifier.width(64.dp)
-            )
-            Spacer(Modifier.weight(1f))
-            Text(row.lineTotalYen()?.let { "¥" + it.groupedDigits() }.orEmpty(), color = colors.ink, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
-        }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
     }
 }
 
+/** Text that can be typed over, with nothing around it. */
 @Composable
-private fun SmallField(
+private fun PlainField(
     state: TextFieldState,
     label: String,
     placeholder: String,
     input: InputTransformation,
     keyboard: KeyboardOptions,
     modifier: Modifier,
-    prefix: String? = null
+    align: TextAlign,
+    quiet: Boolean = false,
+    output: OutputTransformation? = null
 ) {
     val colors = ZennyTheme.graphite
-    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.ink)
+    val style = MaterialTheme.typography.bodyLarge.copy(color = if (quiet) colors.soft else colors.ink, textAlign = align)
     BasicTextField(
         state,
-        modifier.height(44.dp).background(colors.tile, RoundedCornerShape(12.dp)).semantics { contentDescription = label },
+        modifier.height(48.dp).semantics { contentDescription = label },
         inputTransformation = input,
         textStyle = style,
         keyboardOptions = keyboard,
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(colors.ink),
+        outputTransformation = output,
         decorator = { inner ->
-            Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-                if (prefix != null) Text(prefix, color = colors.soft, style = style)
-                Box(Modifier.weight(1f), Alignment.CenterStart) {
-                    if (state.text.isEmpty()) Text(placeholder, color = colors.soft, style = style, maxLines = 1)
-                    inner()
-                }
+            Box(Modifier.fillMaxWidth(), if (align == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart) {
+                if (state.text.isEmpty()) Text(placeholder, color = colors.soft, style = style, maxLines = 1)
+                inner()
             }
         }
     )

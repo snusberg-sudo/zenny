@@ -27,10 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.faceentry.zenny.data.receipt.ScannedReceipt
-import com.faceentry.zenny.data.receipt.assembleLines
-import com.faceentry.zenny.data.receipt.parseReceipt
 import com.faceentry.zenny.ui.components.groupedDigits
-import com.faceentry.zenny.ui.scan.ScanResult
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -85,11 +82,7 @@ data class AddTransactionUiState(
     val saving: Boolean = false,
     val saveError: StringResource? = null,
     /** The entry, once it is saved. */
-    val savedId: String? = null,
-    /** A scanned page is being read. */
-    val scanning: Boolean = false,
-    /** What the last scan did, shown above the form until the next one. */
-    val scanNote: ScanNote? = null
+    val savedId: String? = null
 ) {
     val amountYen: Long get() = amountDigits.toLongOrNull() ?: 0L
     val keypadOpen: Boolean get() = !detailsOpen
@@ -299,22 +292,8 @@ class AddTransactionViewModel(
         return valid to null
     }
 
-    fun onScanReading() = _state.update { it.copy(scanning = true, detailsOpen = true) }
-
-    fun onScanResult(result: ScanResult) {
-        when (result) {
-            ScanResult.Cancelled -> _state.update { it.copy(scanning = false) }
-            ScanResult.Failed -> _state.update { it.copy(scanning = false, scanNote = ScanNote.Failed) }
-            is ScanResult.Read -> applyScan(parseReceipt(assembleLines(result.fragments), today()))
-        }
-    }
-
-    /** Fills in what the receipt gave and keeps the rest; a receipt is always an expense. */
-    private fun applyScan(receipt: ScannedReceipt) {
-        if (receipt.isEmpty) {
-            _state.update { it.copy(scanning = false, scanNote = ScanNote.NothingRead) }
-            return
-        }
+    /** Fills in what [receipt] gave and keeps the rest. False when it had no usable total: the keypad is up for it. */
+    fun fill(receipt: ScannedReceipt): Boolean {
         receipt.merchant?.let { counterparty.setTextAndPlaceCursorAtEnd(it) }
         if (receipt.items.isNotEmpty()) {
             items.clear()
@@ -322,25 +301,15 @@ class AddTransactionViewModel(
         }
         val total = receipt.totalYen?.toString()?.takeIf { it.length <= MAX_AMOUNT_DIGITS }
         _state.update {
-            val switched = if (it.isIncome && !it.isEditing) {
-                it.copy(type = TransactionType.Expense, categoryId = null, paymentMethodId = null)
-                    .withCategories(categoryRepository.categories.value)
-                    .withPaymentMethods(paymentMethodRepository.paymentMethods.value)
-            } else {
-                it
-            }
-            switched.copy(
+            it.copy(
                 amountDigits = total ?: it.amountDigits,
                 occurredOn = receipt.date ?: it.occurredOn,
-                detailsOpen = true,
-                scanning = false,
-                saveError = null,
-                scanNote = if (total == null) ScanNote.NoTotal else ScanNote.Filled
+                detailsOpen = total != null,
+                saveError = null
             )
         }
+        return total != null
     }
-
-    fun dismissScanNote() = _state.update { it.copy(scanNote = null) }
 
     /** Narrows to [AddTransactionUiState.type]'s categories; keeps the pick if it is among them, else the first. */
     private fun AddTransactionUiState.withCategories(list: List<Category>): AddTransactionUiState {

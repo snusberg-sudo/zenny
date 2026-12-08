@@ -1,7 +1,5 @@
 package com.faceentry.zenny.ui.transaction
 
-import com.faceentry.zenny.ui.scan.ScanResult
-import com.faceentry.zenny.data.receipt.TextFragment
 import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.UndoMessage
 import zenny.shared.generated.resources.items_err_over
@@ -428,76 +426,5 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.state.awaitState { it.savedId != null }
 
         assertFalse("items" in recorded.last.bodyText(), recorded.last.bodyText())
-    }
-
-    /** Each line as one fragment, stacked down the page the way a recogniser reports them. */
-    private fun page(vararg lines: String) = ScanResult.Read(
-        lines.mapIndexed { i, text -> TextFragment(text, 0.05f, 0.04f * i, 0.95f, 0.04f * i + 0.03f) }
-    )
-
-    @Test
-    fun `a scanned receipt fills the amount date merchant and items`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.onScanReading()
-        assertTrue(vm.state.value.scanning)
-
-        vm.onScanResult(page("ローソン", "2026/09/07 19:02", "からあげクン ※ ¥238", "お茶 ※ ¥140", "合計 ¥378"))
-
-        val state = vm.state.value
-        assertFalse(state.scanning)
-        assertFalse(state.keypadOpen)
-        assertEquals(378L, state.amountYen)
-        assertEquals(LocalDate(2026, 9, 7), state.occurredOn)
-        assertEquals("ローソン", vm.counterparty.text.toString())
-        assertEquals(listOf("からあげクン", "お茶"), vm.items.map { it.name.text.toString() })
-        assertEquals(ScanNote.Filled, state.scanNote)
-    }
-
-    @Test
-    fun `a receipt without a total keeps the typed amount and says so`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.type("5", "0", "0")
-
-        vm.onScanResult(page("ローソン", "からあげクン ¥238"))
-
-        assertEquals(500L, vm.state.value.amountYen)
-        assertEquals(ScanNote.NoTotal, vm.state.value.scanNote)
-    }
-
-    @Test
-    fun `cancelling changes nothing and a failure or blank page leaves a note`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.type("5", "0", "0")
-
-        vm.onScanReading()
-        vm.onScanResult(ScanResult.Cancelled)
-        assertFalse(vm.state.value.scanning)
-        assertNull(vm.state.value.scanNote)
-
-        vm.onScanResult(ScanResult.Failed)
-        assertEquals(ScanNote.Failed, vm.state.value.scanNote)
-
-        vm.onScanResult(page("12:34"))
-        assertEquals(ScanNote.NothingRead, vm.state.value.scanNote)
-        assertEquals(500L, vm.state.value.amountYen)
-
-        vm.dismissScanNote()
-        assertNull(vm.state.value.scanNote)
-    }
-
-    @Test
-    fun `a receipt scanned while on income makes it an expense`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.selectType(TransactionType.Income)
-
-        vm.onScanResult(page("ローソン", "合計 ¥378"))
-
-        assertEquals(TransactionType.Expense, vm.state.value.type)
-        assertEquals("1", vm.state.value.categoryId)
-        assertEquals("2", vm.state.value.paymentMethodId)
     }
 }

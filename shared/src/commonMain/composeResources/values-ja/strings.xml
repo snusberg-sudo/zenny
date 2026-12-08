@@ -264,7 +264,7 @@
 
     <!-- Receipt scan -->
     <string name="scan_action">レシートを読み取る</string>
-    <string name="scan_reading">レシートを読み取り中…</string>
+    <string name="scan_reading">レシートを読み取っています…</string>
     <string name="scan_note_filled">レシートから入力しました。保存する前に金額、日付、内訳を確認してください。</string>
     <string name="scan_note_no_total">レシートの合計が見つかりませんでした。上の金額を入力してください。</string>
     <string name="scan_note_nothing">文字を読み取れませんでした。明るい場所でもう一度試すか、手で入力してください。</string>
@@ -395,4 +395,12 @@
     <string name="main_items_one">1点</string>
     <string name="main_items_many">%1$s点</string>
     <string name="main_add_item">品目を追加</string>
+    <string name="scan_check">追加する前に金額と品目を確認してください。</string>
+    <string name="scan_no_total">合計が見つかりませんでした。上に入力してください。</string>
+    <string name="scan_nothing">レシートを読み取れませんでした</string>
+    <string name="scan_again">もう一度スキャン</string>
+    <string name="scan_type">手入力する</string>
+    <string name="scan_unavailable">このスマホではスキャナーを使えません</string>
+    <string name="scan_show_items">品目を表示</string>
+    <string name="receipt_total">合計</string>
 </resources>

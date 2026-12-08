@@ -108,9 +108,8 @@ fun OverlayHost(
     val shown = remember { mutableStateListOf<OpenOverlay>() }
     stack.open.forEach { if (it !in shown) shown += it }
 
-    // The lowest screen stands in for its block.
-    val standIn = shown.firstOrNull()
-    SideEffect { stage.hidden = standIn?.let(::block) }
+    // The lowest screen that came out of a block stands in for it.
+    SideEffect { stage.hidden = shown.firstNotNullOfOrNull(::block) }
 
     shown.toList().forEach { open ->
         key(open.key) {

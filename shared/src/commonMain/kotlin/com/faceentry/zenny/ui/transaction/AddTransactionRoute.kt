@@ -27,7 +27,7 @@ fun AddTransactionRoute(
     income: Boolean,
     isOpen: Boolean,
     onClose: () -> Unit,
-    onScan: () -> Unit,
+    onScan: (LayoutCoordinates) -> Unit,
     onSaving: (LocalDate, LayoutCoordinates?) -> Unit,
     onFailed: () -> Unit
 ) {
@@ -51,6 +51,7 @@ fun AddTransactionRoute(
     val actions = remember(vm, onClose, onScan, onSaving) {
         AddActions(
             onClose = onClose,
+            onScan = onScan,
             onType = vm::selectType,
             onKey = vm::onKey,
             onAmount = {

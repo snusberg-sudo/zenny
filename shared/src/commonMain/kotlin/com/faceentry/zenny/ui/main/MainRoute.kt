@@ -31,6 +31,7 @@ import com.faceentry.zenny.data.domain.PaydayBudget
 import com.faceentry.zenny.ui.components.MainTab
 import com.faceentry.zenny.ui.components.UndoBar
 import com.faceentry.zenny.ui.recurring.DueRoute
+import com.faceentry.zenny.ui.scan.ScanRoute
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockRect
 import com.faceentry.zenny.ui.stage.rememberStageState
@@ -71,6 +72,7 @@ fun MainRoute(
     // With nothing to show the screen says it; otherwise this does.
     LaunchedEffect(state.error) { state.error?.let { if (state.hasEntries) undo.say(it) } }
     val leftLine = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val scanButton = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val density = LocalDensity.current.density
     val ink = ZennyTheme.graphite.ink
 
@@ -120,7 +122,13 @@ fun MainRoute(
         OverlayHost(
             overlays,
             stage,
-            line = { if (it == Overlay.Left || it is Overlay.Due) leftLine[0]?.rectInRoot(density) else null }
+            line = {
+                when (it) {
+                    Overlay.Left, is Overlay.Due -> leftLine[0]?.rectInRoot(density)
+                    Overlay.Scan -> scanButton[0]?.rectInRoot(density, corner = 12f)
+                    else -> null
+                }
+            }
         ) { open ->
             val close = { overlays.close(open.key) }
             when (val page = open.overlay) {
@@ -131,13 +139,17 @@ fun MainRoute(
                     page.editId, page.income,
                     isOpen = open in overlays.open,
                     onClose = close,
-                    onScan = { overlays.push(Overlay.Scan) },
+                    onScan = {
+                        scanButton[0] = it
+                        overlays.push(Overlay.Scan)
+                    },
                     onSaving = { day, button ->
                         vm.reveal(day)
                         stage.growNextFrom(button?.rectInRoot(density, corner = 16f), ink)
                     },
                     onFailed = { stage.growNextFrom(null, ink) }
                 )
+                Overlay.Scan -> ScanRoute(close, vm::reveal) { id -> overlays.closeAll(BlockKey.Entry(id)) }
                 else -> Unit
             }
         }

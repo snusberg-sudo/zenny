@@ -394,4 +394,12 @@
     <string name="main_items_one">1 item</string>
     <string name="main_items_many">%1$s items</string>
     <string name="main_add_item">Add an item</string>
+    <string name="scan_check">Check the amount and items before you add it.</string>
+    <string name="scan_no_total">Couldn’t find the total. Enter it above.</string>
+    <string name="scan_nothing">Couldn’t read this receipt</string>
+    <string name="scan_again">Scan again</string>
+    <string name="scan_type">Type it in</string>
+    <string name="scan_unavailable">The scanner isn’t available on this phone</string>
+    <string name="scan_show_items">Show the items</string>
+    <string name="receipt_total">Total</string>
 </resources>
