@@ -65,7 +65,9 @@ data class RecurringEditUiState(
     val saving: Boolean = false,
     val saveError: StringResource? = null,
     /** Saved or deleted: the form closes. */
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    /** Set with [saved] when the form makes way for the Due page of this date. */
+    val opensDue: LocalDate? = null
 ) {
     val isEditing: Boolean get() = editingId != null
     val isIncome: Boolean get() = type == TransactionType.Income
@@ -84,6 +86,12 @@ class RecurringEditViewModel(
     val name = TextFieldState()
     val amount = TextFieldState()
 
+    /** Editing: the saved values the form was filled with. */
+    private var filledFrom: RecurringTransaction? = null
+
+    /** Something other than the two texts was changed. */
+    private var picked = false
+
     private val _state = MutableStateFlow(
         RecurringEditUiState(today(), if (startAsIncome) TransactionType.Income else TransactionType.Expense, editingId)
     )
@@ -97,7 +105,18 @@ class RecurringEditViewModel(
         viewModelScope.launch {
             paymentMethodRepository.paymentMethods.collect { list -> _state.update { it.withPaymentMethods(list) } }
         }
+        viewModelScope.launch { recurring.recurring.collect(::followAmount) }
         load(force = false)
+    }
+
+    /** One typed in the list just before the form opened may still be on its way to the server. */
+    private fun followAmount(rules: List<RecurringTransaction>) {
+        val old = filledFrom ?: return
+        val now = rules.firstOrNull { it.id == old.id } ?: return
+        if (now.amountYen != old.amountYen && amount.text.toString() == old.amountYen.toString()) {
+            amount.setTextAndPlaceCursorAtEnd(now.amountYen.toString())
+        }
+        filledFrom = old.copy(amountYen = now.amountYen)
     }
 
     fun retry() = load(force = true)
@@ -135,6 +154,7 @@ class RecurringEditViewModel(
     }
 
     private fun prefill(rule: RecurringTransaction) {
+        filledFrom = rule
         name.setTextAndPlaceCursorAtEnd(rule.name)
         amount.setTextAndPlaceCursorAtEnd(rule.amountYen.toString())
         _state.update {
@@ -145,11 +165,17 @@ class RecurringEditViewModel(
                 categoryId = rule.categoryId,
                 paymentMethodId = rule.paymentMethodId,
                 active = rule.isActive,
-                markOn = rule.nextDueOn.takeIf { rule.canLog(today()) },
                 categories = categoryRepository.categories.value.filter { c -> c.type == rule.type },
                 prefilled = true
-            )
+            ).withMark()
         }
+    }
+
+    /** Not while the schedule on the form differs from the saved one: which date would be paid? */
+    private fun RecurringEditUiState.withMark(): RecurringEditUiState {
+        val rule = filledFrom
+        val same = rule != null && date == rule.nextDueOn && frequency == rule.frequency && active == rule.isActive
+        return copy(markOn = rule?.nextDueOn?.takeIf { same && rule.canLog(today()) })
     }
 
     /** New ones only; switching starts the category and payment picks over for that type. */
@@ -162,26 +188,34 @@ class RecurringEditViewModel(
         }
     }
 
-    fun selectFrequency(frequency: Frequency) = _state.update { it.copy(frequency = frequency) }
+    fun selectFrequency(frequency: Frequency) = _state.update { it.copy(frequency = frequency).withMark() }
 
-    fun selectCategory(id: String) = _state.update { it.copy(categoryId = id, saveError = null) }
+    fun selectCategory(id: String) {
+        picked = true
+        _state.update { it.copy(categoryId = id, saveError = null) }
+    }
 
-    fun selectPaymentMethod(id: String) = _state.update { it.copy(paymentMethodId = id, saveError = null) }
+    fun selectPaymentMethod(id: String) {
+        picked = true
+        _state.update { it.copy(paymentMethodId = id, saveError = null) }
+    }
 
-    fun setActive(active: Boolean) = _state.update { it.copy(active = active) }
+    fun setActive(active: Boolean) = _state.update { it.copy(active = active).withMark() }
 
     fun openDatePicker() = _state.update { it.copy(datePickerOpen = true) }
 
     fun dismissDatePicker() = _state.update { it.copy(datePickerOpen = false) }
 
-    fun setDate(date: LocalDate) = _state.update { it.copy(date = date, datePickerOpen = false) }
+    fun setDate(date: LocalDate) = _state.update { it.copy(date = date, datePickerOpen = false).withMark() }
 
     /** Typing puts the message about what was missing away. */
     fun onTyped() {
         if (_state.value.saveError != null) _state.update { it.copy(saveError = null) }
     }
 
-    fun save() {
+    fun save() = save(thenMark = null)
+
+    private fun save(thenMark: LocalDate?) {
         val current = _state.value
         if (current.saving || current.saved) return
         if (current.isEditing && !current.prefilled) return
@@ -225,35 +259,39 @@ class RecurringEditViewModel(
                 val firstDue = draft.occurrenceAfter(today().minus(1, DateTimeUnit.DAY)) ?: current.date
                 recurring.create(draft.copy(nextDueOn = firstDue)).map { }
             } else {
-                val before = recurring.recurring.value.firstOrNull { it.id == editingId }
-                if (before == null) {
-                    ApiResult.Success(Unit)
-                } else {
+                recurring.update(editingId) { before ->
                     // A new date or frequency starts the schedule over from the date on the form.
                     val reanchor = current.date != before.nextDueOn || current.frequency != before.frequency
-                    recurring.update(
-                        before.copy(
-                            name = nameText,
-                            amountYen = yen,
-                            categoryId = categoryId,
-                            paymentMethodId = paymentMethodId,
-                            frequency = current.frequency,
-                            startDate = if (reanchor) current.date else before.startDate,
-                            nextDueOn = if (reanchor) current.date else before.nextDueOn,
-                            isActive = current.active
-                        )
+                    before.copy(
+                        name = nameText,
+                        amountYen = yen,
+                        categoryId = categoryId,
+                        paymentMethodId = paymentMethodId,
+                        frequency = current.frequency,
+                        startDate = if (reanchor) current.date else before.startDate,
+                        nextDueOn = if (reanchor) current.date else before.nextDueOn,
+                        isActive = current.active
                     )
                 }
             }
             _state.update {
                 when (result) {
-                    is ApiResult.Success -> it.copy(saving = false, saved = true)
+                    is ApiResult.Success -> it.copy(saving = false, saved = true, opensDue = thenMark)
                     is ApiResult.Failure -> it.copy(saving = false, saveError = result.error.toMessage())
                 }
             }
             // The form shows its own error while it is there.
             if (viewModelScope.isActive) ApiResult.Success(Unit) else result
         }
+    }
+
+    /** On to the Due page, after saving what was changed here: that is what should be recorded. */
+    fun mark() {
+        val current = _state.value
+        val on = current.markOn ?: return
+        if (current.saving || current.saved) return
+        val changed = picked || name.text.toString().trim() != filledFrom?.name || amount.text.toString() != filledFrom?.amountYen.toString()
+        if (changed) save(thenMark = on) else _state.update { it.copy(saved = true, opensDue = on) }
     }
 
     /** Gone at once, with a way back; what was already logged from it stays. */

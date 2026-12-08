@@ -30,7 +30,7 @@ shared/src/
 │   │   ├── remote/      ZennyApi, ZennyHttpClient, TokenStore, dto/
 │   │   ├── local/       PreferencesStore (theme, language, Home's layout …); no database yet
 │   │   ├── mapper/      DTO ↔ domain
-│   │   ├── repository/  AuthRepository, CategoryRepository, …
+│   │   ├── repository/  AuthRepository, CategoryRepository, …, ServerList
 │   │   ├── receipt/     reading a receipt's text;  export/ the CSV;  sample/ SampleServer
 │   │   └── UndoCenter, WaitingEdits
 │   ├── data/domain/     Category, Transaction, PaydayBudget … — no Compose, no Ktor imports
@@ -56,6 +56,8 @@ UI → repository → (api | local). Rules:
 - A ViewModel imports from `repository` and `domain` only. If it imports `data.remote`, a DTO has leaked.
 - `domain/` types carry no Compose or Ktor types. Colours are `Long` ARGB, icons are stable `String` names, dates are ISO strings at the wire boundary.
 - Repositories are the single source of truth and hold state in a `StateFlow`. One instance each, in `AppContainer`. Never construct one per screen — that would also mean one `HttpClient` per screen.
+- Every list from the server is kept in a `ServerList`. It fetches again when something was saved while a list was on its way, and drops a list that arrives after `clear()`. `clear()` must never wait for a lock: a 401 calls it from inside the request that holds one.
+- A POST without an answer may still have been saved. `TransactionRepository.create` and `RecurringRepository.logDue` look for that entry before sending it again.
 - Screen state (`SignInUiState`) stays in its feature package; only genuinely shared types go in `domain/`.
 
 ## Conventions

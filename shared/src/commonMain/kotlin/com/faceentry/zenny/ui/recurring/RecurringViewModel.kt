@@ -74,8 +74,7 @@ class RecurringViewModel(
         val shown = (_state.value.bills + _state.value.income).firstOrNull { it.rule.id == id }?.rule
         if (yen <= 0 || shown == null || shown.amountYen == yen) return
         edits.send({ list -> list.map { if (it.id == id) it.copy(amountYen = yen) else it } }) {
-            val rule = recurring.recurring.value.firstOrNull { it.id == id }
-            if (rule == null) ApiResult.Success(Unit) else recurring.update(rule.copy(amountYen = yen))
+            recurring.update(id) { it.copy(amountYen = yen) }
         }
     }
 

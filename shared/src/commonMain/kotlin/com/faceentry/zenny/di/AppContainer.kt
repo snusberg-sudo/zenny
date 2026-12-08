@@ -16,6 +16,7 @@ import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.RecurringRepository
 import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.data.sample.SampleServer
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.auth.authProviders
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +39,9 @@ data class ZennyConfig(val baseUrl: String, val enableLogging: Boolean = false, 
 class AppContainer(
     val config: ZennyConfig,
     tokenStore: TokenStore = InMemoryTokenStore(),
-    preferences: PreferencesStore = InMemoryPreferencesStore()
+    preferences: PreferencesStore = InMemoryPreferencesStore(),
+    /** Swapped for a mock engine in tests. */
+    engine: HttpClientEngine = if (config.sampleData) SampleServer(Clock.System.todayIn(TimeZone.currentSystemDefault())).engine else httpEngine()
 ) {
     init {
         ZennyLog.enabled = config.enableLogging
@@ -49,7 +52,7 @@ class AppContainer(
         tokenStore = tokenStore,
         onUnauthorized = { authRepository.endSession() },
         enableLogging = config.enableLogging,
-        engine = if (config.sampleData) SampleServer(Clock.System.todayIn(TimeZone.currentSystemDefault())).engine else httpEngine()
+        engine = engine
     )
     private val api = ZennyApi(httpClient)
 

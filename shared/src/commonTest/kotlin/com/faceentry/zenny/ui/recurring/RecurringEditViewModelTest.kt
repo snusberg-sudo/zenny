@@ -29,6 +29,7 @@ import zenny.shared.generated.resources.expense_err_amount
 import zenny.shared.generated.resources.recurring_err_name
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -196,5 +197,53 @@ class RecurringEditViewModelTest : MainDispatcherTest() {
 
         assertEquals(listOf("1"), f.repo.recurring.value.map { it.id })
         assertTrue(f.recorded.all.all { it.method == HttpMethod.Get })
+    }
+
+    private val dueNow = listJson(recurringJson(1, amount = "1590", nextDueOn = "2026-10-02"))
+
+    @Test
+    fun `marking as paid saves what was typed first`() = runTest {
+        val f = fixture(editingId = "1", existing = dueNow)
+        f.viewModel.ready()
+        f.viewModel.type("8420")
+
+        f.viewModel.mark()
+
+        assertEquals(LocalDate(2026, 10, 2), f.viewModel.state.awaitState { it.saved }.opensDue)
+        assertEquals("""{"amount":8420}""", f.recorded.all.single { it.method == HttpMethod.Patch }.bodyText())
+    }
+
+    @Test
+    fun `marking with nothing typed sends nothing`() = runTest {
+        val f = fixture(editingId = "1", existing = listJson(recurringJson(1, paymentMethodId = null, nextDueOn = "2026-10-02")))
+        f.viewModel.ready()
+
+        f.viewModel.mark()
+
+        assertEquals(LocalDate(2026, 10, 2), f.viewModel.state.awaitState { it.saved }.opensDue)
+        assertTrue(f.recorded.all.none { it.method == HttpMethod.Patch })
+    }
+
+    @Test
+    fun `a changed schedule has to be saved before marking`() = runTest {
+        val vm = fixture(editingId = "1", existing = dueNow).viewModel
+        vm.ready()
+
+        vm.setActive(false)
+        assertNull(vm.state.value.markOn)
+        vm.setActive(true)
+        assertEquals(LocalDate(2026, 10, 2), vm.state.value.markOn)
+        vm.setDate(LocalDate(2026, 10, 20))
+        assertNull(vm.state.value.markOn)
+    }
+
+    @Test
+    fun `an amount saved while the form opens is shown on it`() = runTest {
+        val f = fixture(editingId = "1", existing = listJson(recurringJson(1, amount = "1200", nextDueOn = "2026-10-02")))
+        f.viewModel.ready()
+
+        f.repo.update("1") { it.copy(amountYen = 1590) } // The server answers with 1590.
+
+        assertEquals("1590", f.viewModel.amount.text.toString())
     }
 }

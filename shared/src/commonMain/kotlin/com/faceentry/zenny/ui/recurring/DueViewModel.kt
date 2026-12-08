@@ -31,7 +31,7 @@ import kotlin.time.Clock
 
 @Immutable
 data class DueUiState(
-    /** As it was when the screen opened, also once it has been paid and moved on. */
+    /** As it is now, until it has been paid and moved on. */
     val rule: RecurringTransaction? = null,
     val category: Category? = null,
     /** The default method when the bill names none. */
@@ -96,7 +96,8 @@ class DueViewModel(
     }
 
     private fun DueUiState.rebuilt(): DueUiState {
-        val shown = rule ?: recurring.recurring.value.firstOrNull { it.id == ruleId }
+        val now = recurring.recurring.value.firstOrNull { it.id == ruleId }
+        val shown = now?.takeIf { it.isActive && it.nextDueOn == on } ?: rule ?: now
         val methods = payments.paymentMethods.value
         return copy(
             rule = shown,

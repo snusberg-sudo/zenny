@@ -84,6 +84,9 @@ private val Transaction.isEveryday: Boolean get() = !isIncome && !isBill
 
 private fun String.orOther(known: Map<String, String>): String = if (this in known) this else OTHER_ID
 
+/** A search can match years of entries; more rows than this can't be read anyway. */
+const val SEARCH_ROWS = 300
+
 fun activityScene(
     days: List<ActivityDay>,
     upcoming: List<UpcomingBill>,
@@ -91,7 +94,9 @@ fun activityScene(
     words: SceneWords,
     width: Float,
     /** By a filter or a search, so an empty list doesn't mean an empty month. */
-    narrowed: Boolean = false
+    narrowed: Boolean = false,
+    /** About how many entries to lay out, newest first and by whole days. */
+    limit: Int = Int.MAX_VALUE
 ): StageLayout {
     val kit = SceneKit(words, width)
     var y = 8f
@@ -114,7 +119,9 @@ fun activityScene(
         y += 14f
     }
 
-    days.forEach { day ->
+    var rows = 0
+    val shown = days.takeWhile { day -> (rows < limit).also { rows += day.entries.size } }
+    shown.forEach { day ->
         val spent = words.yen(day.spentYen).takeIf { day.entries.any { !it.isIncome } }
         kit.label("day:${day.date}", y, words.day(day.date), LabelStyle.Quiet, spent)
         y += 22f
@@ -123,6 +130,11 @@ fun activityScene(
             y += ROW
         }
         y += 14f
+    }
+
+    if (shown.size < days.size) {
+        kit.label("older", y, words.olderLeftOut, LabelStyle.Quiet)
+        y += 22f
     }
 
     if (days.isEmpty() && upcoming.isEmpty()) {

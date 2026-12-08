@@ -17,10 +17,13 @@ import com.faceentry.zenny.testing.recurringJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -209,6 +212,11 @@ class RecurringRepositoryTest {
         val entries = entries.toMutableList()
         val recorded = RecordedRequests()
         var patchFails = false
+
+        /** Entries are saved, but the app never hears of it. */
+        var loseReplies = false
+        var beforeList: suspend () -> Unit = {}
+        var beforePatch: suspend () -> Unit = {}
         private var nextId = 50
 
         private fun entry(id: Int, on: String) = expenseJson(id, amount = "1590", occurredOn = on).dropLast(1) + ""","recurring_transaction_id":4}"""
@@ -221,6 +229,7 @@ class RecurringRepositoryTest {
                 request.method == HttpMethod.Post -> {
                     val made = nextId++ to field("spent_on")!!
                     this@BillServer.entries += made
+                    if (loseReplies) throw IOException("no signal")
                     json("""{"data":${entry(made.first, made.second)}}""", HttpStatusCode.Created)
                 }
                 request.method == HttpMethod.Delete -> {
@@ -230,11 +239,16 @@ class RecurringRepositoryTest {
                 }
                 request.method == HttpMethod.Patch && patchFails -> json("{}", HttpStatusCode.UnprocessableEntity)
                 request.method == HttpMethod.Patch -> {
+                    beforePatch()
                     field("next_due_on")?.let { nextDue = it }
                     field("is_active")?.let { isActive = it == "true" }
                     json("""{"data":${rule()}}""")
                 }
-                "recurring" in request.url.encodedPath -> json(listJson(rule()))
+                "recurring" in request.url.encodedPath -> {
+                    val list = listJson(rule())
+                    beforeList()
+                    json(list)
+                }
                 else -> json(listJson(*this@BillServer.entries.map { entry(it.first, it.second) }.toTypedArray()))
             }
         }
@@ -311,6 +325,76 @@ class RecurringRepositoryTest {
         repo.logDue("4", december15, december8)
 
         assertEquals(listOf(51), server.entries.map { it.first })
+    }
+
+    @Test
+    fun `a retry after a lost reply does not log twice`() = runTest {
+        val preferences = InMemoryPreferencesStore()
+        val server = BillServer("2026-12-15").apply { loseReplies = true }
+        assertIs<ApiResult.Failure>(server.repository(preferences).apply { refresh() }.logDue("4", december15, december8))
+
+        // The app was closed in between, and it is another day.
+        server.loseReplies = false
+        val logged = server.repository(preferences).apply { refresh() }.logDue("4", december15, LocalDate(2026, 12, 9))
+
+        assertEquals("50", assertIs<ApiResult.Success<LoggedDue?>>(logged).value?.transactionId)
+        assertEquals(1, server.posts)
+        assertEquals("2027-01-15", server.nextDue)
+    }
+
+    @Test
+    fun `a retry in the same minute does not log twice either`() = runTest {
+        val server = BillServer("2026-12-15").apply { loseReplies = true }
+        val repo = server.repository().apply { refresh() }
+        repo.logDue("4", december15, december8)
+        server.loseReplies = false
+
+        repo.logDue("4", december15, december8)
+
+        assertEquals(1, server.posts)
+        assertEquals("2027-01-15", server.nextDue)
+    }
+
+    @Test
+    fun `a bill paid while the list is fetched is not due again`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        server.beforeList = {
+            asked.complete(Unit)
+            answer.await()
+        }
+        val refresh = async { repo.refresh(force = true) }
+        asked.await()
+
+        repo.logDue("4", december15, december8)
+        answer.complete(Unit)
+        refresh.await()
+
+        assertEquals(LocalDate(2027, 1, 15), repo.recurring.value.single().nextDueOn)
+    }
+
+    @Test
+    fun `an amount changed while the bill is being paid leaves the new date alone`() = runTest {
+        val server = BillServer("2026-12-15")
+        val repo = server.repository().apply { refresh() }
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        server.beforePatch = {
+            asked.complete(Unit)
+            answer.await()
+        }
+        val paying = async { repo.logDue("4", december15, december8) }
+        asked.await()
+
+        val changing = async { repo.update("4") { it.copy(amountYen = 8420) } }
+        runCurrent()
+        answer.complete(Unit)
+        paying.await()
+        changing.await()
+
+        assertEquals("2027-01-15", server.nextDue)
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.RecordedRequests
 import com.faceentry.zenny.testing.awaitState
+import com.faceentry.zenny.testing.bodyText
 import com.faceentry.zenny.testing.categoryJson
 import com.faceentry.zenny.testing.expenseJson
 import com.faceentry.zenny.testing.json
@@ -19,6 +20,7 @@ import com.faceentry.zenny.testing.recurringJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -30,18 +32,28 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 class DueViewModelTest : MainDispatcherTest() {
     private val recorded = RecordedRequests()
     private val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE) // Test time runs through any wait at once.
 
+    private lateinit var recurring: RecurringRepository
+    private var amount = "1590"
+    private val amountAnswer = CompletableDeferred<Unit>()
+
     private fun viewModel(today: LocalDate, postStatus: HttpStatusCode = HttpStatusCode.Created): DueViewModel {
         val api = testApi(recorded = recorded) { request ->
             val path = request.url.encodedPath
             when {
                 request.method == HttpMethod.Post -> json("""{"data":${expenseJson(9)}}""", postStatus)
-                request.method == HttpMethod.Patch -> json("""{"data":${recurringJson(4, nextDueOn = "2027-01-15", startDate = "2026-01-15")}}""")
+                request.method == HttpMethod.Patch && "amount" in request.bodyText() -> {
+                    amountAnswer.await()
+                    amount = "8420"
+                    json("""{"data":${recurringJson(4, amount = amount, nextDueOn = "2026-12-15", startDate = "2026-01-15")}}""")
+                }
+                request.method == HttpMethod.Patch -> json("""{"data":${recurringJson(4, amount = amount, nextDueOn = "2027-01-15", startDate = "2026-01-15")}}""")
                 "recurring" in path -> json(listJson(recurringJson(4, nextDueOn = "2026-12-15", startDate = "2026-01-15")))
                 "payment" in path -> json(listJson(paymentMethodJson(1, "Suica")))
                 "categories" in path -> json(listJson(categoryJson(1, "Fun")))
@@ -49,7 +61,7 @@ class DueViewModelTest : MainDispatcherTest() {
             }
         }
         val payments = PaymentMethodRepository(api)
-        val recurring = RecurringRepository(api, TransactionRepository(api), payments)
+        recurring = RecurringRepository(api, TransactionRepository(api), payments)
         return DueViewModel("4", LocalDate(2026, 12, 15), recurring, CategoryRepository(api), payments, undo) { today }
     }
 
@@ -67,6 +79,19 @@ class DueViewModelTest : MainDispatcherTest() {
         assertEquals(LocalDate(2026, 12, 15), state.rule?.nextDueOn, "keeps showing the one that was paid")
         assertEquals(1, recorded.all.count { it.method == HttpMethod.Post })
         assertEquals(UndoMessage(Res.string.main_paid_x, listOf("Netflix"), canUndo = true), undo.message.value)
+    }
+
+    @Test
+    fun `an amount still being saved is the one recorded`() = runTest {
+        val vm = viewModel(LocalDate(2026, 12, 8))
+        vm.state.awaitState { it.rule != null }
+        undo.work { recurring.update("4") { it.copy(amountYen = 8420) } }
+
+        vm.mark()
+        amountAnswer.complete(Unit)
+
+        assertEquals(8420, vm.state.awaitState { it.done }.rule?.amountYen)
+        assertTrue(""""amount":8420""" in recorded.all.single { it.method == HttpMethod.Post }.bodyText())
     }
 
     @Test

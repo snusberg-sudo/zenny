@@ -95,7 +95,7 @@ class BillActions(
     val onFrequency: (Frequency) -> Unit = {},
     val onDate: () -> Unit = {},
     val onActive: (Boolean) -> Unit = {},
-    val onMark: (LocalDate) -> Unit = {},
+    val onMark: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onSave: () -> Unit = {}
@@ -114,7 +114,10 @@ fun RecurringEditRoute(id: String?, income: Boolean, onClose: () -> Unit, onMark
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
     val focus = LocalFocusManager.current
 
-    LaunchedEffect(state.saved) { if (state.saved) onClose() }
+    LaunchedEffect(state.saved) {
+        val due = state.opensDue
+        if (state.saved) if (id != null && due != null) onMark(id, due) else onClose()
+    }
     LaunchedEffect(vm) { snapshotFlow { vm.name.text.toString() to vm.amount.text.toString() }.drop(1).collect { vm.onTyped() } }
 
     RecurringEditScreen(
@@ -126,7 +129,10 @@ fun RecurringEditRoute(id: String?, income: Boolean, onClose: () -> Unit, onMark
                 vm.openDatePicker()
             },
             onActive = vm::setActive,
-            onMark = { on -> if (id != null) onMark(id, on) },
+            onMark = {
+                focus.clearFocus()
+                vm.mark()
+            },
             onDelete = vm::delete,
             onRetry = vm::retry,
             onSave = {
@@ -213,10 +219,10 @@ fun RecurringEditScreen(state: RecurringEditUiState, name: TextFieldState, amoun
                     Text(pause, color = colors.ink, style = MaterialTheme.typography.labelMedium)
                     InkSwitch(!state.active, pause, { actions.onActive(!it) })
                 }
-                state.markOn?.let { on ->
+                if (state.markOn != null) {
                     QuietButton(
                         stringResource(if (state.isIncome) Res.string.main_mark_received else Res.string.main_mark_paid),
-                        { actions.onMark(on) }, Modifier.padding(top = 12.dp)
+                        actions.onMark, Modifier.padding(top = 12.dp)
                     )
                 }
                 TextAction(stringResource(Res.string.bill_delete), actions.onDelete, Modifier.offset(x = (-12).dp).padding(top = 8.dp))

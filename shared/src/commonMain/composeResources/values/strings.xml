@@ -106,6 +106,7 @@
     <string name="main_still_to_come">Still to come</string>
     <string name="main_left_to_come">%1$s still to come</string>
     <string name="main_last_months">Last 6 months</string>
+    <string name="main_older_left_out">Type more to see older ones</string>
     <string name="main_other">Other</string>
     <string name="main_nothing_in">Nothing in %1$s</string>
     <string name="main_due">Due %1$s</string>

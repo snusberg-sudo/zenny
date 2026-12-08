@@ -30,6 +30,7 @@ import zenny.shared.generated.resources.main_latest
 import zenny.shared.generated.resources.main_left_to_come
 import zenny.shared.generated.resources.main_no_match
 import zenny.shared.generated.resources.main_nothing_in
+import zenny.shared.generated.resources.main_older_left_out
 import zenny.shared.generated.resources.main_other
 import zenny.shared.generated.resources.main_still_to_come
 import zenny.shared.generated.resources.main_today
@@ -49,6 +50,7 @@ data class SceneWords(
     val lastMonths: String,
     val other: String,
     val noMatch: String,
+    val olderLeftOut: String,
     val yen: (Long) -> String,
     /** "¥11,370 still to come", from a formatted amount. */
     val left: (String) -> String,
@@ -85,6 +87,7 @@ fun rememberSceneWords(categories: List<Category>, payments: List<PaymentMethod>
     val leftToCome = stringResource(Res.string.main_left_to_come)
     val noMatch = stringResource(Res.string.main_no_match)
     val nothingIn = stringResource(Res.string.main_nothing_in)
+    val olderLeftOut = stringResource(Res.string.main_older_left_out)
     val other = stringResource(Res.string.main_other)
     val stillToCome = stringResource(Res.string.main_still_to_come)
     val todayWord = stringResource(Res.string.main_today)
@@ -113,6 +116,7 @@ fun rememberSceneWords(categories: List<Category>, payments: List<PaymentMethod>
             lastMonths = lastMonths,
             other = other,
             noMatch = noMatch,
+            olderLeftOut = olderLeftOut,
             yen = { "¥" + it.groupedDigits() },
             left = { fill(leftToCome, it) },
             nothingIn = { fill(nothingIn, it.monthName(style)) },

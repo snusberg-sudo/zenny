@@ -8,6 +8,8 @@ import com.faceentry.zenny.ui.stage.BlockLook
 import com.faceentry.zenny.ui.stage.StageLayout
 import com.faceentry.zenny.ui.stats.MonthTotal
 import com.faceentry.zenny.ui.stats.monthTotals
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +21,7 @@ class ScenesTest {
     private val words = SceneWords(
         everyday = "Everyday spending", bills = "Rent and bills", latest = "Latest", byDay = "Spending by day",
         editHome = "Edit Home", editHomeSub = "Choose what you see", allPaid = "All paid", stillToCome = "Still to come",
-        lastMonths = "Last 6 months", other = "Other", noMatch = "No match",
+        lastMonths = "Last 6 months", other = "Other", noMatch = "No match", olderLeftOut = "Older ones left out",
         yen = { "¥$it" }, left = { "$it still to come" }, nothingIn = { "Nothing in ${if (it.month.ordinal == 11) "December" else "it"}" },
         due = { "Due $it" }, join = { a, b -> "$a, $b" }, day = { "$it" }, month = { "$it" }, monthShort = { "$it" },
         title = { it.counterparty ?: "?" }, sub = { it.categoryId }, icon = { "restaurant" }, paidWith = { it ?: "-" }
@@ -93,6 +95,19 @@ class ScenesTest {
 
         assertEquals(listOf("8"), days(list, query = "museum").flatMap { it.entries }.map { it.id })
         assertTrue(days(list).flatMap { it.entries }.none { it.id == "8" })
+    }
+
+    @Test
+    fun `a search with thousands of matches stays short enough to draw`() {
+        val years = days(List(3000) { spend("$it", 100, Today.minus(it, DateTimeUnit.DAY), name = "Cafe") }, query = "c")
+
+        val scene = activityScene(years, emptyList(), Today, words, width, narrowed = true, limit = SEARCH_ROWS)
+
+        // Compose can't lay out more than 262,142 pixels, and phones go up to about 4.5 pixels to the dp.
+        assertTrue(scene.height * 4.5f < 262_142f, "${scene.height} dp")
+        assertEquals("0", (scene.blocks.first().key as BlockKey.Entry).id, "newest first")
+        assertNotNull(scene.label("Older ones left out"))
+        assertEquals(null, activityScene(years.take(5), emptyList(), Today, words, width, narrowed = true, limit = SEARCH_ROWS).label("Older ones left out"))
     }
 
     @Test

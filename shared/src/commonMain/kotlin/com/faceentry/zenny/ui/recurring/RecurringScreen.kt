@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +69,23 @@ fun RecurringRoute(
     val container = LocalAppContainer.current
     val vm = viewModel { RecurringViewModel(container.recurringRepository, container.paymentMethodRepository, container.undoCenter) }
     val state by vm.state.collectAsStateWithLifecycle()
-    RecurringScreen(state, BillsActions(onClose, onAdd, onOpen, onMark, vm::setAmount, vm::retry))
+    val focus = LocalFocusManager.current
+    RecurringScreen(
+        state,
+        BillsActions(
+            onClose, onAdd,
+            // A tap doesn't end typing by itself, and an amount is only saved once that is over.
+            onOpen = { id, at ->
+                focus.clearFocus()
+                onOpen(id, at)
+            },
+            onMark = {
+                focus.clearFocus()
+                onMark(it)
+            },
+            vm::setAmount, vm::retry
+        )
+    )
 }
 
 /** Bills and salary: amounts change in place, a name opens the form. */

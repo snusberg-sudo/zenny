@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.Transaction
 import com.faceentry.zenny.data.domain.TransactionItem
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.data.remote.ApiResult
@@ -12,6 +13,13 @@ import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -312,5 +320,126 @@ class TransactionRepositoryTest {
         repo.refresh(force = true)
 
         assertEquals(listOf("3", "1"), repo.ids())
+    }
+
+    private suspend fun TransactionRepository.addCoffee() =
+        create(TransactionType.Expense, 480, "1", "1", LocalDate(2026, 12, 8), "Doutor", memo = null)
+
+    private fun coffee(id: Int) = expenseJson(id, amount = "480", occurredOn = "2026-12-08", counterparty = "Doutor")
+
+    @Test
+    fun `an entry added while the list is fetched stays`() = runTest {
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        var saved = false
+        val repo = TransactionRepository(testApi { request ->
+            if (request.method == HttpMethod.Post) {
+                saved = true
+                json("""{"data":${coffee(7)}}""", HttpStatusCode.Created)
+            } else {
+                val list = if (saved) listJson(coffee(7), expenseJson(1)) else listJson(expenseJson(1))
+                asked.complete(Unit)
+                answer.await()
+                json(list)
+            }
+        })
+        val refresh = async { repo.refresh(force = true) }
+        asked.await()
+
+        repo.addCoffee()
+        answer.complete(Unit)
+        refresh.await()
+
+        assertEquals(listOf("7", "1"), repo.transactions.value.map { it.id })
+    }
+
+    @Test
+    fun `an entry the list already has is not added twice`() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        val repo = TransactionRepository(testApi { request ->
+            if (request.method == HttpMethod.Post) {
+                saved.complete(Unit)
+                answer.await()
+                json("""{"data":${coffee(7)}}""", HttpStatusCode.Created)
+            } else json(listJson(coffee(7)))
+        })
+        val adding = async { repo.addCoffee() }
+        saved.await()
+
+        repo.refresh()
+        answer.complete(Unit)
+        adding.await()
+
+        assertEquals(listOf("7"), repo.transactions.value.map { it.id })
+    }
+
+    @Test
+    fun `a list asked for before clear is dropped`() = runTest {
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        val repo = TransactionRepository(testApi {
+            asked.complete(Unit)
+            answer.await()
+            json(listJson(coffee(7)))
+        })
+        val refresh = async { repo.refresh() }
+        asked.await()
+
+        // On another thread, so waiting for the list would show as a timeout.
+        withContext(Dispatchers.Default) { withTimeout(5.seconds) { repo.clear() } }
+        answer.complete(Unit)
+
+        assertIs<ApiResult.Failure>(refresh.await())
+        assertTrue(repo.transactions.value.isEmpty())
+    }
+
+    /** Saves coffees; the reply to the first one is lost, after saving it if [firstArrives]. */
+    private class TunnelServer(firstArrives: Boolean, coffee: (Int) -> String) {
+        val ids = mutableListOf<Int>()
+        var posts = 0
+        val repo = TransactionRepository(testApi { request ->
+            if (request.method == HttpMethod.Post) {
+                posts++
+                if (posts > 1 || firstArrives) ids += 6 + posts
+                if (posts == 1) throw IOException("no signal")
+                json("""{"data":${coffee(ids.last())}}""", HttpStatusCode.Created)
+            } else json(listJson(*ids.map(coffee).toTypedArray()))
+        })
+    }
+
+    @Test
+    fun `trying again after a lost reply finds the entry that was saved`() = runTest {
+        val server = TunnelServer(firstArrives = true, ::coffee)
+        server.repo.refresh()
+        assertIs<ApiResult.Failure>(server.repo.addCoffee())
+
+        val again = server.repo.addCoffee()
+
+        assertEquals("7", assertIs<ApiResult.Success<Transaction>>(again).value.id)
+        assertEquals(1, server.posts)
+    }
+
+    @Test
+    fun `trying again sends it when the first one never arrived`() = runTest {
+        val server = TunnelServer(firstArrives = false, ::coffee)
+        server.repo.refresh()
+        server.repo.addCoffee()
+
+        assertIs<ApiResult.Success<Transaction>>(server.repo.addCoffee())
+
+        assertEquals(listOf("8"), server.repo.transactions.value.map { it.id })
+    }
+
+    @Test
+    fun `the same purchase once the lost one has been seen is a second one`() = runTest {
+        val server = TunnelServer(firstArrives = true, ::coffee)
+        server.repo.refresh()
+        server.repo.addCoffee()
+        server.repo.refresh(force = true)
+
+        server.repo.addCoffee()
+
+        assertEquals(listOf("8", "7"), server.repo.transactions.value.map { it.id })
     }
 }

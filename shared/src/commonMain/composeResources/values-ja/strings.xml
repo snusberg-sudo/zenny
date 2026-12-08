@@ -107,6 +107,7 @@
     <string name="main_still_to_come">支払い予定</string>
     <string name="main_left_to_come">支払い予定 %1$s</string>
     <string name="main_last_months">過去6か月</string>
+    <string name="main_older_left_out">さらに入力すると古いものも表示します</string>
     <string name="main_other">その他</string>
     <string name="main_nothing_in">%1$sの記録はありません</string>
     <string name="main_due">期日 %1$s</string>

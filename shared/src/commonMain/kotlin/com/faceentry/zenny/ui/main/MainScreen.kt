@@ -428,7 +428,9 @@ private fun Stage(state: MainUiState, stage: StageState, actions: MainActions) {
                 when (state.tab) {
                     MainTab.Home -> homeScene(ledger, state.home, words, width)
                     MainTab.Activity -> activityScene(
-                        state.days, state.soon, ledger.month, words, width, narrowed = state.searching || state.filter != ActivityFilter.All
+                        state.days, state.soon, ledger.month, words, width,
+                        narrowed = state.searching || state.filter != ActivityFilter.All,
+                        limit = if (state.searching) SEARCH_ROWS else Int.MAX_VALUE
                     )
                     MainTab.Settings -> settingsScene(settings, ledger, words, width)
                     MainTab.Stats -> statsScene(ledger, state.trend, state.statsMode, state.statsDay, words, width)
