@@ -106,6 +106,10 @@ internal class StageEngine {
     var generation = 0
         private set
 
+    /** Where the next new row comes from, such as the button that saved it. Used once. */
+    var growFrom: BlockRect? = null
+    var buttonFill: Color? = null
+
     private var scene: Any? = null
     private var busyUntil = 0f
     private var lastFrame = 0L
@@ -143,6 +147,7 @@ internal class StageEngine {
     private fun moveBlocks(old: List<BlockSpec>, new: List<BlockSpec>, oldScroll: Float, newScroll: Float, viewport: Float) {
         val moves = planMoves(old, new, oldScroll, newScroll, viewport).associateBy { it.spec.key }
         val newKeys = new.mapTo(mutableSetOf()) { it.key }
+        val made = growFrom?.let { moves.values.filter { it.kind == MoveKind.Grow && it.spec.key is BlockKey.Entry } }.orEmpty()
 
         // Where a group is right now, which mid-flight isn't where its layout had it.
         val groupsNow = moves.values.mapNotNull { it.group?.key }.associateWith { springs[it] }
@@ -152,6 +157,12 @@ internal class StageEngine {
             val move = moves[spec.key]
             if (move == null) put(spec) else arrive(move, newScroll, groupsNow[move.group?.key], fillsNow[move.group?.key])
         }
+        made.singleOrNull()?.let { move ->
+            springs.place(move.spec.key, growFrom!!)
+            springs.aim(move.spec.key, move.to, BLOCK_RESPONSE, BLOCK_DAMPING, sizeBoost = TILE_SIZE_BOOST)
+            byKey[move.spec.key]?.let { it.fillFrom = buttonFill; it.changedAt = clock }
+        }
+        if (made.isNotEmpty()) growFrom = null
         for (move in moves.values) {
             if (move.spec.key !in newKeys) leave(move)
         }

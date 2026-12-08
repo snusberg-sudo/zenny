@@ -16,7 +16,8 @@ fun TransactionDetailRoute(transactionId: String, onBack: () -> Unit, onEdit: ()
             transactionId,
             container.transactionRepository,
             container.categoryRepository,
-            container.paymentMethodRepository
+            container.paymentMethodRepository,
+            container.undoCenter
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -28,13 +29,5 @@ fun TransactionDetailRoute(transactionId: String, onBack: () -> Unit, onEdit: ()
         }
     }
 
-    TransactionDetailScreen(
-        state = state,
-        onBack = onBack,
-        onEdit = onEdit,
-        onDelete = viewModel::requestDelete,
-        onConfirmDelete = viewModel::confirmDelete,
-        onDismissDelete = viewModel::dismissDelete,
-        onRetry = viewModel::retry
-    )
+    TransactionDetailScreen(state, onBack, onEdit, viewModel::delete, viewModel::retry)
 }

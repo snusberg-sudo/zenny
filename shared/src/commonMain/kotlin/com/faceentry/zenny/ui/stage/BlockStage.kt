@@ -28,6 +28,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,6 +81,14 @@ class StageState {
         val rect = engine.layout?.blocks?.firstOrNull { it.key == key }?.rect ?: return null
         val origin = coordinates?.takeIf { it.isAttached }?.positionInRoot() ?: return null
         return rect.copy(x = rect.x + STAGE_EDGE + origin.x / density, y = rect.y + origin.y / density)
+    }
+
+    /** The next new row comes out of [rect], given like [rectInRoot] gives it, in [fill]. Null takes that back. */
+    fun growNextFrom(rect: BlockRect?, fill: Color) {
+        val origin = coordinates?.takeIf { it.isAttached }?.positionInRoot()
+        engine.buttonFill = fill
+        engine.growFrom = if (rect == null || origin == null) null
+        else rect.copy(x = rect.x - STAGE_EDGE - origin.x / density, y = rect.y - origin.y / density)
     }
 }
 

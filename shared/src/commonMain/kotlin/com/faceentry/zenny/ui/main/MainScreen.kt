@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +130,8 @@ class MainActions(
     val onFilter: (ActivityFilter) -> Unit = {},
     /** The line about what's left until payday. */
     val onLeft: () -> Unit = {},
+    /** Where that line is, for the screen that opens out of it. */
+    val onLeftPlaced: (LayoutCoordinates) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {}
 )
@@ -211,7 +215,7 @@ private fun HomeHead(state: MainUiState, actions: MainActions) = Column(Modifier
     }
     if (left != null) {
         val opens = state.ledger.isCurrent && state.budget !is PaydayBudget.StartsOn
-        Box(Modifier.height(32.dp).quietClick(enabled = opens, onClick = actions.onLeft), Alignment.CenterStart) {
+        Box(Modifier.onGloballyPositioned(actions.onLeftPlaced).height(32.dp).quietClick(enabled = opens, onClick = actions.onLeft), Alignment.CenterStart) {
             SwapText(left, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)), color = ZennyTheme.graphite.ink)
         }
     }

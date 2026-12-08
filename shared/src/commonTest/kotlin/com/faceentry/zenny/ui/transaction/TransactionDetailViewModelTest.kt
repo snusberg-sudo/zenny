@@ -1,5 +1,7 @@
 package com.faceentry.zenny.ui.transaction
 
+import com.faceentry.zenny.data.UndoCenter
+import com.faceentry.zenny.data.UndoMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
@@ -14,15 +16,17 @@ import com.faceentry.zenny.testing.paymentMethodJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.err_generic
+import zenny.shared.generated.resources.main_deleted
 import zenny.shared.generated.resources.transaction_not_found
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class TransactionDetailViewModelTest : MainDispatcherTest() {
     private val transactions = listJson(
@@ -30,7 +34,12 @@ class TransactionDetailViewModelTest : MainDispatcherTest() {
         expenseJson(2, categoryId = 99, paymentMethodId = 99)
     )
 
-    private class Setup(val vm: TransactionDetailViewModel, val transactions: TransactionRepository, val recorded: RecordedRequests)
+    private class Setup(
+        val vm: TransactionDetailViewModel,
+        val transactions: TransactionRepository,
+        val recorded: RecordedRequests,
+        val undo: UndoCenter
+    )
 
     private fun setup(id: String, deleteStatus: HttpStatusCode = HttpStatusCode.NoContent): Setup {
         val recorded = RecordedRequests()
@@ -44,7 +53,8 @@ class TransactionDetailViewModelTest : MainDispatcherTest() {
             }
         }
         val repo = TransactionRepository(api)
-        return Setup(TransactionDetailViewModel(id, repo, CategoryRepository(api), PaymentMethodRepository(api)), repo, recorded)
+        val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE) // Test time runs through any wait at once.
+        return Setup(TransactionDetailViewModel(id, repo, CategoryRepository(api), PaymentMethodRepository(api), undo), repo, recorded, undo)
     }
 
     private suspend fun TransactionDetailViewModel.loaded() = state.awaitState { !it.loading }
@@ -78,44 +88,32 @@ class TransactionDetailViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun `delete asks first and cancelling sends nothing`() = runTest {
+    fun `delete hides the entry and offers undo`() = runTest {
         val s = setup("1")
         s.vm.loaded()
 
-        s.vm.requestDelete()
-        assertTrue(s.vm.state.value.confirmingDelete)
-        s.vm.dismissDelete()
+        s.vm.delete()
 
-        assertFalse(s.vm.state.value.confirmingDelete)
+        val state = s.vm.state.value
+        assertTrue(state.deleted)
+        assertEquals("1", state.transaction?.id, "still shown while the screen closes")
+        assertEquals(listOf("2"), s.transactions.transactions.value.map { it.id })
+        assertEquals(UndoMessage(Res.string.main_deleted, listOf("Gyomu Super"), canUndo = true), s.undo.message.value)
+        assertTrue(s.recorded.all.none { it.method == HttpMethod.Delete })
+
+        s.undo.undo()
+        assertEquals(listOf("1", "2"), s.transactions.transactions.value.map { it.id }.sorted())
         assertTrue(s.recorded.all.none { it.method == HttpMethod.Delete })
     }
 
     @Test
-    fun `confirming deletes and keeps showing the transaction while the screen closes`() = runTest {
+    fun `the server is told when undo runs out`() = runTest {
         val s = setup("1")
         s.vm.loaded()
+        s.vm.delete()
 
-        s.vm.requestDelete()
-        s.vm.confirmDelete()
+        s.undo.flush()
 
-        val state = s.vm.state.awaitState { it.deleted }
-        assertEquals("1", state.transaction?.id)
-        assertEquals(listOf("2"), s.transactions.transactions.value.map { it.id })
-
-        s.vm.onDeletedHandled()
-        assertEquals("1", s.vm.state.value.transaction?.id)
-    }
-
-    @Test
-    fun `a failed delete shows an error and keeps the transaction`() = runTest {
-        val s = setup("1", deleteStatus = HttpStatusCode.Forbidden)
-        s.vm.loaded()
-
-        s.vm.confirmDelete()
-
-        val state = s.vm.state.awaitState { !it.deleting && it.deleteError != null }
-        assertEquals(Res.string.err_generic, state.deleteError)
-        assertFalse(state.deleted)
-        assertEquals("1", state.transaction?.id)
+        assertEquals("/api/expenses/1", s.recorded.all.single { it.method == HttpMethod.Delete }.url.encodedPath)
     }
 }

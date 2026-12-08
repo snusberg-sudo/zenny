@@ -359,4 +359,24 @@
     <string name="main_filter_all">すべて</string>
     <string name="main_filter_income">収入</string>
     <string name="action_clear_search">検索を消去</string>
+    <string name="main_deleted">%1$sを削除しました</string>
+    <string name="main_paid_x">%1$sを支払い済みにしました</string>
+    <string name="main_received_x">%1$sを受け取り済みにしました</string>
+    <string name="main_undo">元に戻す</string>
+    <string name="main_category">カテゴリ</string>
+    <string name="main_paid_with">支払い方法</string>
+    <string name="main_paid_into">入金先</string>
+    <string name="main_date">日付</string>
+    <string name="main_due_label">期日</string>
+    <string name="main_note">メモ</string>
+    <string name="main_mark_paid">支払い済みにする</string>
+    <string name="main_mark_received">受け取り済みにする</string>
+    <string name="main_paid">支払い済み</string>
+    <string name="main_received">受け取り済み</string>
+    <string name="main_left_until">給料日(%1$s)までの残り</string>
+    <string name="main_short_until">給料日(%1$s)までの不足</string>
+    <string name="main_salary_on">給料 %1$s</string>
+    <string name="main_other_income">その他の収入</string>
+    <string name="main_spent_since">その後の支出</string>
+    <string name="main_bills_before">給料日までの固定費</string>
 </resources>

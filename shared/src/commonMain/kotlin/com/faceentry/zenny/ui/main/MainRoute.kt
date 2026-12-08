@@ -1,10 +1,24 @@
 package com.faceentry.zenny.ui.main
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,15 +27,20 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.faceentry.zenny.LocalAppContainer
+import com.faceentry.zenny.data.domain.PaydayBudget
 import com.faceentry.zenny.ui.components.MainTab
+import com.faceentry.zenny.ui.components.UndoBar
+import com.faceentry.zenny.ui.recurring.DueRoute
 import com.faceentry.zenny.ui.stage.BlockKey
+import com.faceentry.zenny.ui.stage.BlockRect
 import com.faceentry.zenny.ui.stage.rememberStageState
+import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
 import kotlinx.datetime.LocalDate
 
 @Composable
 fun MainRoute(
     onAdd: () -> Unit,
-    onOpen: (String) -> Unit,
+    onEdit: (String) -> Unit,
     onBills: () -> Unit,
     settings: @Composable () -> Unit
 ) {
@@ -45,13 +64,22 @@ fun MainRoute(
     // Back goes to Home first, then leaves.
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = state.tab != MainTab.Home) { vm.showTab(MainTab.Home) }
 
-    val actions = remember(vm, onAdd, onOpen, onBills) {
+    val overlays = rememberOverlayStack()
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = overlays.open.isNotEmpty()) { overlays.closeTop() }
+    val undo = container.undoCenter
+    val message by undo.message.collectAsStateWithLifecycle()
+    // With nothing to show the screen says it; otherwise this does.
+    LaunchedEffect(state.error) { state.error?.let { if (state.hasEntries) undo.say(it) } }
+    val leftLine = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val density = LocalDensity.current.density
+
+    val actions = remember(vm, onAdd, onBills) {
         MainActions(
             onTab = vm::showTab,
             onAdd = onAdd,
             onBlock = { key ->
                 when (key) {
-                    is BlockKey.Entry -> onOpen(key.id)
+                    is BlockKey.Entry -> overlays.push(Overlay.Purchase(key.id))
                     is BlockKey.Group -> {
                         val value = key.id.substringAfter(':')
                         when (key.id.substringBefore(':')) {
@@ -60,7 +88,7 @@ fun MainRoute(
                             "bills" -> vm.openActivity(ActivityFilter.Bills)
                             "day" -> vm.showDay(LocalDate.parse(value))
                             "month" -> vm.showMonth(LocalDate.parse("$value-01"))
-                            "due" -> onBills()
+                            "due" -> overlays.push(Overlay.Due(value.substringBeforeLast(':'), LocalDate.parse(value.substringAfterLast(':'))))
                         }
                     }
                 }
@@ -68,10 +96,50 @@ fun MainRoute(
             onMonth = vm::showMonth,
             onMode = vm::setStatsMode,
             onFilter = vm::setFilter,
-            onLeft = onBills,
+            onLeft = {
+                when (val budget = vm.state.value.budget) {
+                    is PaydayBudget.Left -> overlays.push(Overlay.Left)
+                    is PaydayBudget.AskReceived -> overlays.push(Overlay.Due(budget.ruleId, budget.dueOn))
+                    else -> onBills()
+                }
+            },
+            onLeftPlaced = { leftLine[0] = it },
             onRefresh = vm::refresh,
             onRetry = vm::retry
         )
     }
-    MainScreen(state, vm.search, stage, actions, settings = settings)
+    Box(Modifier.fillMaxSize()) {
+        // Out of reach for a screen reader while something covers it.
+        Box(if (overlays.open.isEmpty()) Modifier else Modifier.clearAndSetSemantics { }) {
+            MainScreen(state, vm.search, stage, actions, settings = settings)
+        }
+        OverlayHost(
+            overlays,
+            stage,
+            line = { if (it == Overlay.Left || it is Overlay.Due) leftLine[0]?.rectInRoot(density) else null }
+        ) { open ->
+            val close = { overlays.close(open.key) }
+            when (val page = open.overlay) {
+                is Overlay.Purchase -> TransactionDetailRoute(page.id, onBack = close, onEdit = { onEdit(page.id) })
+                is Overlay.Due -> DueRoute(page.ruleId, page.on, close) { id -> overlays.close(open.key, id?.let { BlockKey.Entry(it) }) }
+                Overlay.Left -> LeftScreen(state.budget, close)
+                else -> Unit
+            }
+        }
+        UndoBar(
+            message,
+            undo::undo,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = 18.dp)))
+                .padding(start = 20.dp, end = 20.dp, bottom = 76.dp)
+        )
+    }
+}
+
+/** In dp, like [com.faceentry.zenny.ui.stage.StageState.rectInRoot]. */
+internal fun LayoutCoordinates.rectInRoot(density: Float, corner: Float = 8f): BlockRect? {
+    if (!isAttached) return null
+    val at = positionInRoot()
+    return BlockRect(at.x / density, at.y / density, size.width / density, size.height / density, corner)
 }

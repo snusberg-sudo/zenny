@@ -108,7 +108,7 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
             entry<MainShell> {
                 MainRoute(
                     onAdd = { backStack.add(AddTransaction) },
-                    onOpen = { id -> backStack.add(TransactionDetail(id)) },
+                    onEdit = { id -> backStack.add(EditTransaction(id)) },
                     onBills = { backStack.add(Recurring) }
                 ) {
                     SettingsRoute(

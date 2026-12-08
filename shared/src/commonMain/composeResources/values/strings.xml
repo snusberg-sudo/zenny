@@ -358,4 +358,24 @@
     <string name="main_filter_all">All</string>
     <string name="main_filter_income">Income</string>
     <string name="action_clear_search">Clear search</string>
+    <string name="main_deleted">%1$s deleted</string>
+    <string name="main_paid_x">%1$s paid</string>
+    <string name="main_received_x">%1$s received</string>
+    <string name="main_undo">Undo</string>
+    <string name="main_category">Category</string>
+    <string name="main_paid_with">Paid with</string>
+    <string name="main_paid_into">Paid into</string>
+    <string name="main_date">Date</string>
+    <string name="main_due_label">Due</string>
+    <string name="main_note">Note</string>
+    <string name="main_mark_paid">Mark as paid</string>
+    <string name="main_mark_received">Mark as received</string>
+    <string name="main_paid">Paid</string>
+    <string name="main_received">Received</string>
+    <string name="main_left_until">left until payday, %1$s</string>
+    <string name="main_short_until">short until payday, %1$s</string>
+    <string name="main_salary_on">Salary, %1$s</string>
+    <string name="main_other_income">Other income</string>
+    <string name="main_spent_since">Spent since then</string>
+    <string name="main_bills_before">Bills before payday</string>
 </resources>

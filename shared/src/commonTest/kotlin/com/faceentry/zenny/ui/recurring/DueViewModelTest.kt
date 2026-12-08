@@ -1,0 +1,93 @@
+package com.faceentry.zenny.ui.recurring
+
+import com.faceentry.zenny.data.UndoCenter
+import com.faceentry.zenny.data.UndoMessage
+import com.faceentry.zenny.data.repository.CategoryRepository
+import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.data.repository.RecurringRepository
+import com.faceentry.zenny.data.repository.TransactionRepository
+import com.faceentry.zenny.testing.MainDispatcherTest
+import com.faceentry.zenny.testing.RecordedRequests
+import com.faceentry.zenny.testing.awaitState
+import com.faceentry.zenny.testing.categoryJson
+import com.faceentry.zenny.testing.expenseJson
+import com.faceentry.zenny.testing.json
+import com.faceentry.zenny.testing.listJson
+import com.faceentry.zenny.testing.paymentMethodJson
+import com.faceentry.zenny.testing.recurringJson
+import com.faceentry.zenny.testing.testApi
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.err_generic
+import zenny.shared.generated.resources.main_paid_x
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.time.Duration
+
+class DueViewModelTest : MainDispatcherTest() {
+    private val recorded = RecordedRequests()
+    private val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE) // Test time runs through any wait at once.
+
+    private fun viewModel(today: LocalDate, postStatus: HttpStatusCode = HttpStatusCode.Created): DueViewModel {
+        val api = testApi(recorded = recorded) { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Post -> json("""{"data":${expenseJson(9)}}""", postStatus)
+                request.method == HttpMethod.Patch -> json("""{"data":${recurringJson(4, nextDueOn = "2027-01-15", startDate = "2026-01-15")}}""")
+                "recurring" in path -> json(listJson(recurringJson(4, nextDueOn = "2026-12-15", startDate = "2026-01-15")))
+                "payment" in path -> json(listJson(paymentMethodJson(1, "Suica")))
+                "categories" in path -> json(listJson(categoryJson(1, "Fun")))
+                else -> json(listJson())
+            }
+        }
+        val payments = PaymentMethodRepository(api)
+        val recurring = RecurringRepository(api, TransactionRepository(api), payments)
+        return DueViewModel("4", LocalDate(2026, 12, 15), recurring, CategoryRepository(api), payments, undo) { today }
+    }
+
+    @Test
+    fun `marking logs it and offers undo`() = runTest {
+        val vm = viewModel(LocalDate(2026, 12, 8))
+        val shown = vm.state.awaitState { it.rule != null && it.category != null && it.payment != null }
+        assertEquals(listOf("Netflix", "Fun", "Suica"), listOf(shown.rule?.name, shown.category?.name, shown.payment?.name))
+
+        vm.mark()
+        vm.mark()
+
+        val state = vm.state.awaitState { it.done }
+        assertEquals("9", state.loggedId)
+        assertEquals(LocalDate(2026, 12, 15), state.rule?.nextDueOn, "keeps showing the one that was paid")
+        assertEquals(1, recorded.all.count { it.method == HttpMethod.Post })
+        assertEquals(UndoMessage(Res.string.main_paid_x, listOf("Netflix"), canUndo = true), undo.message.value)
+    }
+
+    @Test
+    fun `a failure says why and can be tried again`() = runTest {
+        val vm = viewModel(LocalDate(2026, 12, 8), HttpStatusCode.Forbidden)
+        vm.state.awaitState { it.rule != null }
+
+        vm.mark()
+
+        val state = vm.state.awaitState { it.error != null }
+        assertEquals(Res.string.err_generic, state.error)
+        assertFalse(state.busy || state.done)
+        assertNull(undo.message.value)
+    }
+
+    @Test
+    fun `it cannot be paid before the last one has passed`() = runTest {
+        val vm = viewModel(LocalDate(2026, 11, 15))
+
+        assertFalse(vm.state.awaitState { it.rule != null }.canMark)
+        vm.mark()
+
+        assertFalse(vm.state.value.busy)
+    }
+}
