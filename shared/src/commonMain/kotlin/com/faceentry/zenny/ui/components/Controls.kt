@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +31,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -50,6 +53,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -121,12 +126,14 @@ fun <T> ChipRow(
 ) {
     val colors = ZennyTheme.graphite
     val scroll = rememberScrollState()
+    val side = with(LocalDensity.current) { edge.calculateStartPadding(LocalLayoutDirection.current).roundToPx() }
     // Where the pick sits, so a pick made elsewhere is brought into view.
     var pick by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(selected, options, pick != null) {
         val (x, width) = pick ?: return@LaunchedEffect
-        if (x < scroll.value || x + width > scroll.value + scroll.viewportSize) {
-            scroll.animateScrollTo((x - (scroll.viewportSize - width) / 2).coerceAtLeast(0))
+        // Measured inside the padding, so x is also where the chip starts once [side] has scrolled away.
+        if (x < scroll.value || x + width + 2 * side > scroll.value + scroll.viewportSize) {
+            scroll.animateScrollTo((x + side - (scroll.viewportSize - width) / 2).coerceAtLeast(0))
         }
     }
     Row(
@@ -222,6 +229,8 @@ fun InkField(
     enabled: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     onDone: KeyboardActionHandler? = null,
+    input: InputTransformation? = null,
+    output: OutputTransformation? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val colors = ZennyTheme.graphite
@@ -255,7 +264,7 @@ fun InkField(
             )
         } else {
             BasicTextField(
-                state, box, enabled,
+                state, box, enabled, inputTransformation = input, outputTransformation = output,
                 textStyle = style, keyboardOptions = keyboard, onKeyboardAction = onDone, lineLimits = TextFieldLineLimits.SingleLine,
                 interactionSource = source, cursorBrush = SolidColor(colors.ink), decorator = decorator
             )

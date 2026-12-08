@@ -1,5 +1,6 @@
 package com.faceentry.zenny.ui.recurring
 
+import androidx.lifecycle.ViewModelStore
 import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.UndoMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
@@ -89,5 +90,18 @@ class DueViewModelTest : MainDispatcherTest() {
         vm.mark()
 
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun `closing the screen while it is being paid still finishes it`() = runTest {
+        val vm = viewModel(LocalDate(2026, 12, 8))
+        vm.state.awaitState { it.rule != null }
+        val store = ViewModelStore().apply { put("due", vm) }
+
+        vm.mark()
+        store.clear()
+        undo.message.awaitState { it != null }
+
+        assertEquals(listOf(HttpMethod.Post, HttpMethod.Patch), recorded.all.map { it.method }.filter { it != HttpMethod.Get })
     }
 }

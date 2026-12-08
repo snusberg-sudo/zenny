@@ -31,7 +31,11 @@ import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.data.domain.PaydayBudget
 import com.faceentry.zenny.ui.components.MainTab
 import com.faceentry.zenny.ui.components.UndoBar
+import com.faceentry.zenny.ui.category.CategoryRoute
+import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.recurring.DueRoute
+import com.faceentry.zenny.ui.recurring.RecurringEditRoute
+import com.faceentry.zenny.ui.recurring.RecurringRoute
 import com.faceentry.zenny.ui.scan.ScanRoute
 import com.faceentry.zenny.ui.settings.EditHomeScreen
 import com.faceentry.zenny.ui.stage.BlockKey
@@ -44,11 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 @Composable
-fun MainRoute(
-    onCategories: () -> Unit,
-    onPayments: () -> Unit,
-    onBills: () -> Unit
-) {
+fun MainRoute() {
     val container = LocalAppContainer.current
     val vm = viewModel {
         MainViewModel(
@@ -77,11 +77,12 @@ fun MainRoute(
     // With nothing to show the screen says it; otherwise this does.
     LaunchedEffect(state.error) { state.error?.let { if (state.hasEntries) undo.say(it) } }
     val leftLine = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val billLine = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val scanButton = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val density = LocalDensity.current.density
     val ink = ZennyTheme.graphite.ink
 
-    val actions = remember(vm, onBills) {
+    val actions = remember(vm) {
         MainActions(
             onTab = vm::showTab,
             onAdd = {
@@ -100,9 +101,9 @@ fun MainRoute(
                             "day" -> vm.showDay(LocalDate.parse(value))
                             "month" -> vm.showMonth(LocalDate.parse("$value-01"))
                             "set" -> when (value) {
-                                "cats" -> onCategories()
-                                "pays" -> onPayments()
-                                "bills" -> onBills()
+                                "cats" -> overlays.push(Overlay.Categories)
+                                "pays" -> overlays.push(Overlay.Payments)
+                                "bills" -> overlays.push(Overlay.Bills)
                                 "home" -> overlays.push(Overlay.EditHome)
                                 "out" -> scope.launch { container.authRepository.signOut() }
                             }
@@ -118,7 +119,11 @@ fun MainRoute(
                 when (val budget = vm.state.value.budget) {
                     is PaydayBudget.Left -> overlays.push(Overlay.Left)
                     is PaydayBudget.AskReceived -> overlays.push(Overlay.Due(budget.ruleId, budget.dueOn))
-                    else -> onBills()
+                    PaydayBudget.NoSalary -> {
+                        billLine[0] = leftLine[0]
+                        overlays.push(Overlay.BillForm(income = true))
+                    }
+                    is PaydayBudget.StartsOn -> overlays.push(Overlay.Bills)
                 }
             },
             onLanguage = vm::setLanguage,
@@ -139,6 +144,7 @@ fun MainRoute(
             line = {
                 when (it) {
                     Overlay.Left, is Overlay.Due -> leftLine[0]?.rectInRoot(density)
+                    is Overlay.BillForm -> billLine[0]?.rectInRoot(density)
                     Overlay.Scan -> scanButton[0]?.rectInRoot(density, corner = 12f)
                     else -> null
                 }
@@ -165,7 +171,25 @@ fun MainRoute(
                 )
                 Overlay.EditHome -> EditHomeScreen(state.home, vm::setHome, close)
                 Overlay.Scan -> ScanRoute(close, vm::reveal) { id -> overlays.closeAll(BlockKey.Entry(id)) }
-                else -> Unit
+                Overlay.Categories -> CategoryRoute(close)
+                Overlay.Payments -> PaymentMethodRoute(close)
+                Overlay.Bills -> RecurringRoute(
+                    close,
+                    onAdd = {
+                        billLine[0] = it
+                        overlays.push(Overlay.BillForm())
+                    },
+                    onOpen = { id, at ->
+                        billLine[0] = at
+                        overlays.push(Overlay.BillForm(id))
+                    },
+                    onMark = { overlays.push(Overlay.Due(it.id, it.nextDueOn)) }
+                )
+                is Overlay.BillForm -> RecurringEditRoute(page.id, page.income, close) { id, on ->
+                    // Marking moves the date on, so the form would be out of date.
+                    close()
+                    overlays.push(Overlay.Due(id, on))
+                }
             }
         }
         UndoBar(

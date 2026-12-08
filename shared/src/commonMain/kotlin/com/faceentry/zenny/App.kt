@@ -22,20 +22,11 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.ui.NavDisplay
 import com.faceentry.zenny.navigation.ZennyMotion
 import com.faceentry.zenny.di.AppContainer
-import com.faceentry.zenny.navigation.AddRecurring
-import com.faceentry.zenny.navigation.Categories
-import com.faceentry.zenny.navigation.EditRecurring
 import com.faceentry.zenny.navigation.MainShell
-import com.faceentry.zenny.navigation.PaymentMethods
-import com.faceentry.zenny.navigation.Recurring
 import com.faceentry.zenny.navigation.SignIn
 import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
-import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.main.MainRoute
-import com.faceentry.zenny.ui.payment.PaymentMethodRoute
-import com.faceentry.zenny.ui.recurring.RecurringEditRoute
-import com.faceentry.zenny.ui.recurring.RecurringRoute
 import com.faceentry.zenny.ui.theme.InLanguage
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
@@ -101,48 +92,7 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                     onCreateAccount = { }
                 )
             }
-            entry<MainShell> {
-                MainRoute(
-                    onCategories = { backStack.add(Categories) },
-                    onPayments = { backStack.add(PaymentMethods) },
-                    onBills = { backStack.add(Recurring) }
-                )
-            }
-            entry<Categories>(
-                // Opens on top of Settings, so it slides in and back out along the same axis.
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) {
-                CategoryRoute(onBack = { backStack.removeLastOrNull() })
-            }
-            entry<PaymentMethods>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) {
-                PaymentMethodRoute(onBack = { backStack.removeLastOrNull() })
-            }
-            entry<Recurring>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) {
-                RecurringRoute(
-                    onBack = { backStack.removeLastOrNull() },
-                    onAdd = { backStack.add(AddRecurring) },
-                    onOpen = { id -> backStack.add(EditRecurring(id)) }
-                )
-            }
-            entry<AddRecurring>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) {
-                RecurringEditRoute(onDone = { backStack.removeLastOrNull() })
-            }
-            entry<EditRecurring>(
-                metadata = NavDisplay.transitionSpec { ZennyMotion.push() } +
-                    NavDisplay.popTransitionSpec { ZennyMotion.pop() }
-            ) { key ->
-                RecurringEditRoute(onDone = { backStack.removeLastOrNull() }, recurringId = key.id)
-            }
+            entry<MainShell> { MainRoute() }
         }
     )
 }

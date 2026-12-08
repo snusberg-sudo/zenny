@@ -8,6 +8,7 @@ import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.data.domain.RecurringTransaction
 import com.faceentry.zenny.data.remote.ApiResult
+import com.faceentry.zenny.data.remote.map
 import com.faceentry.zenny.data.remote.toMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -71,8 +73,10 @@ class DueViewModel(
         if (!current.canMark || current.busy || current.done) return
 
         _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            when (val result = recurring.logDue(ruleId, on, today())) {
+        // Not this screen's scope: cut off halfway, the entry would exist and the bill still be due.
+        undo.work {
+            val result = recurring.logDue(ruleId, on, today())
+            when (result) {
                 is ApiResult.Failure -> _state.update { it.copy(busy = false, error = result.error.toMessage()) }
                 is ApiResult.Success -> {
                     val logged = result.value
@@ -86,6 +90,8 @@ class DueViewModel(
                     _state.update { it.copy(busy = false, done = true, loggedId = logged?.transactionId) }
                 }
             }
+            // The screen shows its own error while it is there.
+            if (viewModelScope.isActive) ApiResult.Success(Unit) else result.map { }
         }
     }
 

@@ -43,12 +43,12 @@ class UndoCenter(private val scope: CoroutineScope, private val window: Duration
 
     fun undo() {
         val taken = take() ?: return
-        run(taken.undo)
+        work(taken.undo)
     }
 
     /** Puts the message away early. Whatever it offered to undo is now final. */
     fun dismiss() {
-        take()?.let { run(it.commit) }
+        take()?.let { work(it.commit) }
     }
 
     /** Finishes everything, and returns once the server has answered. */
@@ -81,7 +81,8 @@ class UndoCenter(private val scope: CoroutineScope, private val window: Duration
         return waiting.also { waiting = null }
     }
 
-    private fun run(action: suspend () -> ApiResult<Unit>) {
+    /** Does [action] to the end, even if the screen that asked closes meanwhile, and says what went wrong. */
+    fun work(action: suspend () -> ApiResult<Unit>) {
         val job = scope.launch { action().errorOrNull()?.let { say(it.toMessage()) } }
         running += job
         job.invokeOnCompletion { running -= job }

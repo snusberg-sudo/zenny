@@ -350,4 +350,30 @@ class RecurringRepositoryTest {
         assertTrue(server.isActive)
         assertTrue(repo.recurring.value.single().isActive)
     }
+
+    @Test
+    fun `a hidden rule stays out of the list until it is brought back`() = runTest {
+        val repo = repository(testApi { json(listJson(recurringJson(1), recurringJson(2, name = "Gym"))) })
+        repo.refresh()
+
+        repo.hide("1")
+        repo.refresh(force = true)
+        assertEquals(listOf("2"), repo.recurring.value.map { it.id })
+
+        repo.unhide("1")
+        assertEquals(setOf("1", "2"), repo.recurring.value.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `a rule that could not be deleted comes back`() = runTest {
+        val repo = repository(testApi { request ->
+            if (request.method == HttpMethod.Delete) json("{}", HttpStatusCode.UnprocessableEntity) else json(listJson(recurringJson(1)))
+        })
+        repo.refresh()
+        repo.hide("1")
+
+        assertIs<ApiResult.Failure>(repo.commitDelete("1"))
+
+        assertEquals(listOf("1"), repo.recurring.value.map { it.id })
+    }
 }

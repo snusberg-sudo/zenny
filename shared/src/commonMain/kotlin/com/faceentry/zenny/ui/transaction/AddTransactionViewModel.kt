@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import com.faceentry.zenny.data.receipt.ScannedReceipt
 import com.faceentry.zenny.ui.components.groupedDigits
@@ -244,7 +245,8 @@ class AddTransactionViewModel(
         _state.update { it.copy(saving = true, saveError = null) }
         val merchantText = counterparty.text.toString().trim().ifEmpty { null }
         val memoText = memo.text.toString().trim().ifEmpty { null }
-        viewModelScope.launch {
+        // Not this screen's scope: closing the sheet must not cut a save off halfway.
+        undo.work {
             val result = if (editingId != null) {
                 transactions.update(editingId, current.amountYen, categoryId, paymentMethodId, current.occurredOn, merchantText, memoText, itemList)
                     .map { editingId }
@@ -258,6 +260,8 @@ class AddTransactionViewModel(
                     is ApiResult.Failure -> it.copy(saving = false, saveError = result.error.toMessage())
                 }
             }
+            // The sheet shows its own error while it is there.
+            if (viewModelScope.isActive) ApiResult.Success(Unit) else result.map { }
         }
         return true
     }

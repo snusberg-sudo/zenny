@@ -1,224 +1,164 @@
 package com.faceentry.zenny.ui.category
 
-import com.faceentry.zenny.testing.bodyText
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.domain.TransactionType
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.RecordedRequests
 import com.faceentry.zenny.testing.awaitState
+import com.faceentry.zenny.testing.bodyText
 import com.faceentry.zenny.testing.categoryJson
 import com.faceentry.zenny.testing.json
 import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.testApi
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.category_err_name
 import zenny.shared.generated.resources.err_generic
-import zenny.shared.generated.resources.err_server
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class CategoryViewModelTest : MainDispatcherTest() {
-    private val list = listJson(
-        categoryJson(1, "Food", "#E4572E", "restaurant", 0),
-        categoryJson(2, "Rent", "#2F9E5B", "train", 1)
+    private val recorded = RecordedRequests()
+    private val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE) // Test time runs through any wait at once.
+    private var getStatus = HttpStatusCode.OK
+    private var writeStatus = HttpStatusCode.OK
+    private var patched = categoryJson(1, "Dining", icon = "restaurant")
+    private var created = categoryJson(9, "Coffee", sortOrder = 2)
+
+    private fun viewModel() = CategoryViewModel(
+        CategoryRepository(testApi(recorded = recorded) { request ->
+            when (request.method) {
+                HttpMethod.Post -> json("""{"data":$created}""", writeStatus)
+                HttpMethod.Patch -> json("""{"data":$patched}""", writeStatus)
+                else -> json(
+                    listJson(
+                        categoryJson(1, "Food", icon = "restaurant", sortOrder = 0),
+                        categoryJson(2, "Rent", icon = "home", sortOrder = 1),
+                        categoryJson(3, "Salary", icon = "work", type = "income")
+                    ),
+                    getStatus
+                )
+            }
+        }),
+        undo
     )
 
-    private fun viewModel(
-        recorded: RecordedRequests = RecordedRequests(),
-        handler: suspend io.ktor.client.engine.mock.MockRequestHandleScope.(io.ktor.client.request.HttpRequestData) -> io.ktor.client.request.HttpResponseData
-    ) = CategoryViewModel(CategoryRepository(testApi(recorded = recorded, handler = handler)))
+    private suspend fun loaded() = viewModel().also { vm -> vm.state.awaitState { it.categories.isNotEmpty() && !it.loading } }
 
-    @Test
-    fun `categories load on start`() = runTest {
-        val vm = viewModel { json(list) }
+    private fun CategoryViewModel.names() = state.value.categories.map { it.name }
 
-        val state = vm.state.awaitState { it.categories.isNotEmpty() && !it.loading }
-
-        assertEquals(listOf("Food", "Rent"), state.categories.map { it.name })
-        assertNull(state.error)
-    }
+    private val writes get() = recorded.all.filter { it.method != HttpMethod.Get }
 
     @Test
     fun `a failed load shows an error and retry recovers`() = runTest {
-        var healthy = false
-        val vm = viewModel { if (healthy) json(list) else json("{}", HttpStatusCode.Forbidden) }
+        getStatus = HttpStatusCode.Forbidden
+        val vm = viewModel()
+        assertEquals(Res.string.err_generic, vm.state.awaitState { it.error != null }.error)
 
-        val failed = vm.state.awaitState { it.error != null }
-        assertEquals(Res.string.err_generic, failed.error)
-        assertTrue(failed.categories.isEmpty())
-
-        healthy = true
+        getStatus = HttpStatusCode.OK
         vm.retry()
-        val recovered = vm.state.awaitState { it.categories.isNotEmpty() }
 
-        assertNull(recovered.error)
-        assertEquals(2, recovered.categories.size)
+        assertNull(vm.state.awaitState { it.categories.isNotEmpty() }.error)
     }
 
     @Test
-    fun `starting a new category opens a draft with the default swatch and icon`() = runTest {
-        val vm = viewModel { json(list) }
-        vm.state.awaitState { it.categories.isNotEmpty() }
+    fun `a rename sends only the name`() = runTest {
+        val vm = loaded()
 
+        vm.rename("1", "  Dining ")
+        assertEquals(listOf("Dining", "Rent"), vm.names(), "shown before the server answers")
+        undo.flush()
+
+        assertEquals("""{"name":"Dining"}""", writes.single().bodyText())
+        assertEquals(listOf("Dining", "Rent"), vm.names())
+    }
+
+    @Test
+    fun `a failed rename puts the old name back`() = runTest {
+        writeStatus = HttpStatusCode.UnprocessableEntity
+        val vm = loaded()
+
+        vm.rename("1", "Dining")
+        vm.state.awaitState { state -> state.categories.any { it.name == "Food" } }
+
+        assertEquals(listOf("Food", "Rent"), vm.names())
+        assertEquals(Res.string.err_generic, undo.message.awaitState { it != null }?.text)
+    }
+
+    @Test
+    fun `a blank name changes nothing`() = runTest {
+        val vm = loaded()
+
+        vm.rename("1", "   ")
+        vm.startNew()
+        vm.add("  ")
+        undo.flush()
+
+        assertTrue(writes.isEmpty())
+        assertEquals(listOf("Food", "Rent"), vm.names())
+        assertFalse(vm.state.value.adding, "the empty line goes away")
+    }
+
+    @Test
+    fun `a new icon sends only the icon`() = runTest {
+        patched = categoryJson(1, "Food", icon = "pets")
+        val vm = loaded()
+
+        vm.setIcon("1", "pets")
+        undo.flush()
+
+        assertEquals("""{"icon":"pets"}""", writes.single().bodyText())
+        assertEquals("pets", vm.state.value.categories.first().iconName)
+    }
+
+    @Test
+    fun `a new category sends the default color`() = runTest {
+        val vm = loaded()
         vm.startNew()
 
-        val draft = assertNotNull(vm.state.value.draft)
-        assertNull(draft.id)
-        assertTrue(draft.isNew)
-        assertEquals(0xFFE4572EL, draft.colorArgb)
-        assertEquals(categoryIconOptions(TransactionType.Expense).first(), draft.iconName)
-        assertEquals("", vm.draftName.text.toString())
+        vm.add(" Coffee ")
+        vm.add("Coffee")
+        val state = vm.state.awaitState { !it.adding && it.categories.size == 3 }
+
+        val body = writes.single().bodyText()
+        assertTrue(""""color":"#E4572E"""" in body && """"name":"Coffee"""" in body && """"icon":"shopping_basket"""" in body, body)
+        assertEquals(listOf("Food", "Rent", "Coffee"), state.categories.map { it.name })
     }
 
     @Test
-    fun `editing prefills the draft and the name field`() = runTest {
-        val vm = viewModel { json(list) }
-        val food = vm.state.awaitState { it.categories.isNotEmpty() }.categories.first()
-
-        vm.startEdit(food)
-
-        val draft = assertNotNull(vm.state.value.draft)
-        assertEquals("1", draft.id)
-        assertEquals(0xFFE4572EL, draft.colorArgb)
-        assertEquals("restaurant", draft.iconName)
-        assertEquals("Food", vm.draftName.text.toString())
-    }
-
-    @Test
-    fun `colour and icon changes only touch the draft`() = runTest {
-        val vm = viewModel { json(list) }
-        vm.state.awaitState { it.categories.isNotEmpty() }
+    fun `a category that could not be added stays to try again`() = runTest {
+        writeStatus = HttpStatusCode.UnprocessableEntity
+        val vm = loaded()
         vm.startNew()
 
-        vm.setDraftColor(0xFF3C7DD9L)
-        vm.setDraftIcon("pets")
+        vm.add("Coffee")
+        undo.message.awaitState { it != null }
 
-        assertEquals(0xFF3C7DD9L, vm.state.value.draft?.colorArgb)
-        assertEquals("pets", vm.state.value.draft?.iconName)
+        assertTrue(vm.state.value.adding)
         assertEquals(2, vm.state.value.categories.size)
     }
 
     @Test
-    fun `a blank name is rejected without a request`() = runTest {
-        val recorded = RecordedRequests()
-        val vm = viewModel(recorded) { json(list) }
-        vm.state.awaitState { it.categories.isNotEmpty() }
-        vm.startNew()
-        vm.draftName.setTextAndPlaceCursorAtEnd("   ")
-
-        vm.save()
-
-        assertEquals(Res.string.category_err_name, vm.state.value.saveError)
-        assertNotNull(vm.state.value.draft, "the sheet stays open")
-        assertEquals(1, recorded.count, "only the initial list call")
-    }
-
-    @Test
-    fun `saving a new category adds it and closes the sheet`() = runTest {
-        val vm = viewModel { request ->
-            if (request.method == HttpMethod.Post) {
-                json("""{"data":${categoryJson(3, "Coffee", "#E4572E", "shopping_basket", 2)}}""", HttpStatusCode.Created)
-            } else json(list)
-        }
-        vm.state.awaitState { it.categories.isNotEmpty() }
-        vm.startNew()
-        vm.draftName.setTextAndPlaceCursorAtEnd("  Coffee ")
-
-        vm.save()
-        // the list reaches the ViewModel through its own collector, so wait for both to settle
-        val state = vm.state.awaitState { it.draft == null && !it.saving && it.categories.size == 3 }
-
-        assertEquals(listOf("Food", "Rent", "Coffee"), state.categories.map { it.name })
-        assertNull(state.saveError)
-    }
-
-    @Test
-    fun `saving an edit updates the row`() = runTest {
-        val vm = viewModel { request ->
-            if (request.method == HttpMethod.Patch) {
-                json("""{"data":${categoryJson(1, "Dining", "#E4572E", "restaurant", 0)}}""")
-            } else json(list)
-        }
-        val food = vm.state.awaitState { it.categories.isNotEmpty() }.categories.first()
-        vm.startEdit(food)
-        vm.draftName.setTextAndPlaceCursorAtEnd("Dining")
-
-        vm.save()
-        val state = vm.state.awaitState { it.draft == null && !it.saving && it.categories.any { c -> c.name == "Dining" } }
-
-        assertEquals("Dining", state.categories.first { it.id == "1" }.name)
-    }
-
-    @Test
-    fun `a failed save keeps the sheet open with the error`() = runTest {
-        val vm = viewModel { request ->
-            if (request.method == HttpMethod.Post) json("{}", HttpStatusCode.InternalServerError) else json(list)
-        }
-        vm.state.awaitState { it.categories.isNotEmpty() }
-        vm.startNew()
-        vm.draftName.setTextAndPlaceCursorAtEnd("Coffee")
-
-        vm.save()
-        val state = vm.state.awaitState { it.saveError != null }
-
-        assertEquals(Res.string.err_server, state.saveError)
-        assertNotNull(state.draft)
-        assertTrue(!state.saving)
-        assertEquals(2, state.categories.size)
-    }
-
-    @Test
-    fun `dismissing discards the draft`() = runTest {
-        val vm = viewModel { json(list) }
-        vm.state.awaitState { it.categories.isNotEmpty() }
-        vm.startNew()
-
-        vm.dismissDraft()
-
-        assertNull(vm.state.value.draft)
-    }
-
-    @Test
-    fun `typing after an error clears it`() = runTest {
-        val vm = viewModel { json(list) }
-        vm.state.awaitState { it.categories.isNotEmpty() }
-        vm.startNew()
-        vm.save()
-        assertNotNull(vm.state.value.saveError)
-
-        vm.onNameEdited()
-
-        assertNull(vm.state.value.saveError)
-    }
-
-    @Test
-    fun `the income tab lists income categories and new ones are income`() = runTest {
-        val recorded = RecordedRequests()
-        val vm = viewModel(recorded) { request ->
-            if (request.method == HttpMethod.Post) json("""{"data":${categoryJson(9, "Bonus", type = "income")}}""", HttpStatusCode.Created)
-            else json(listJson(categoryJson(1, "Food"), categoryJson(2, "Salary", icon = "work", type = "income")))
-        }
-        vm.state.awaitState { it.categories.isNotEmpty() && !it.loading }
+    fun `the income list shows income categories and new ones are income`() = runTest {
+        created = categoryJson(9, "Bonus", type = "income")
+        val vm = loaded()
 
         vm.selectType(TransactionType.Income)
-        assertEquals(listOf("Salary"), vm.state.value.categories.map { it.name })
-
+        assertEquals(listOf("Salary"), vm.names())
         vm.startNew()
-        val draft = assertNotNull(vm.state.value.draft)
-        assertEquals(TransactionType.Income, draft.type)
-        assertEquals(categoryIconOptions(TransactionType.Income).first(), draft.iconName)
+        vm.add("Bonus")
+        vm.state.awaitState { !it.adding }
 
-        vm.draftName.setTextAndPlaceCursorAtEnd("Bonus")
-        vm.save()
-        vm.state.awaitState { it.draft == null }
-        assertTrue(""""type":"income"""" in recorded.last.bodyText(), recorded.last.bodyText())
-        assertEquals(listOf("Salary", "Bonus"), vm.state.value.categories.map { it.name })
+        val body = writes.single().bodyText()
+        assertTrue(""""type":"income"""" in body && """"icon":"work"""" in body, body)
+        assertEquals(listOf("Salary", "Bonus"), vm.state.awaitState { it.categories.size == 2 }.categories.map { it.name })
     }
 }

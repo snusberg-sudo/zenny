@@ -32,10 +32,23 @@ class RecurringRepository(
     private val paymentMethodRepository: PaymentMethodRepository,
     private val preferences: PreferencesStore = InMemoryPreferencesStore()
 ) {
-    private val cache = MutableStateFlow<List<RecurringTransaction>>(emptyList())
+    /** [hidden] ones are deleted as far as the user is concerned, whether or not the server has been told. */
+    private data class Book(val all: List<RecurringTransaction> = emptyList(), val hidden: Set<String> = emptySet())
 
-    /** Soonest first; cancelled ones after the active. */
-    val recurring: StateFlow<List<RecurringTransaction>> = cache.asStateFlow()
+    private val book = MutableStateFlow(Book())
+    private val visible = MutableStateFlow<List<RecurringTransaction>>(emptyList())
+
+    /** Soonest first; cancelled ones after the active. Hidden ones are left out. */
+    val recurring: StateFlow<List<RecurringTransaction>> = visible.asStateFlow()
+
+    private fun change(edit: (Book) -> Book) {
+        book.update(edit)
+        // Reads the book again, so whichever change comes last shows the latest.
+        visible.update { book.value.let { (all, hidden) -> all.filter { it.id !in hidden } } }
+    }
+
+    private fun changeAll(edit: (List<RecurringTransaction>) -> List<RecurringTransaction>) =
+        change { it.copy(all = edit(it.all).sortedWith(Order)) }
 
     private val refreshLock = Mutex()
     private var loaded = false
@@ -47,25 +60,25 @@ class RecurringRepository(
         if (loaded && !force) return@withLock ApiResult.Success(Unit)
 
         api.recurringTransactions().map { dtos ->
-            cache.value = dtos.map { it.toDomain() }.sortedWith(Order)
+            changeAll { dtos.map { it.toDomain() } }
             loaded = true
         }
     }
 
     suspend fun clear() = refreshLock.withLock {
-        cache.value = emptyList()
+        change { Book() }
         loaded = false
     }
 
     /** [rule]'s id is ignored; the server assigns one. */
     suspend fun create(rule: RecurringTransaction): ApiResult<RecurringTransaction> =
         api.createRecurring(rule.toCreateDto()).map { dto ->
-            dto.toDomain().also { created -> cache.update { (it + created).sortedWith(Order) } }
+            dto.toDomain().also { created -> changeAll { it + created } }
         }
 
     /** Sends only what changed; nothing at all if nothing did. The type can't change. */
     suspend fun update(after: RecurringTransaction): ApiResult<Unit> {
-        val before = cache.value.firstOrNull { it.id == after.id }
+        val before = visible.value.firstOrNull { it.id == after.id }
             ?: return ApiResult.Success(Unit)
         val changed = after.copy(type = before.type)
         if (changed == before) return ApiResult.Success(Unit)
@@ -74,14 +87,26 @@ class RecurringRepository(
     }
 
     suspend fun setActive(id: String, active: Boolean): ApiResult<Unit> {
-        val before = cache.value.firstOrNull { it.id == id } ?: return ApiResult.Success(Unit)
+        val before = visible.value.firstOrNull { it.id == id } ?: return ApiResult.Success(Unit)
         return update(before.copy(isActive = active))
     }
 
     suspend fun delete(id: String): ApiResult<Unit> =
         api.deleteRecurring(id).map {
-            cache.update { list -> list.filterNot { it.id == id } }
+            changeAll { list -> list.filterNot { it.id == id } }
         }
+
+    /** Takes it off every screen while the user can still undo; [commitDelete] then tells the server. */
+    fun hide(id: String) = change { it.copy(hidden = it.hidden + id) }
+
+    fun unhide(id: String) = change { it.copy(hidden = it.hidden - id) }
+
+    /** If it fails, it is back. Entries already logged from it stay. */
+    suspend fun commitDelete(id: String): ApiResult<Unit> {
+        val result = delete(id).goneIsFine()
+        if (result is ApiResult.Failure) unhide(id)
+        return result
+    }
 
     /**
      * Records the occurrence due [on] as a transaction, then moves `next_due_on` past it. Paid before it is due,
@@ -92,7 +117,7 @@ class RecurringRepository(
      * dated on its due date, so the phone remembers it in [unfinished] until the PATCH is through.
      */
     suspend fun logDue(id: String, on: LocalDate, today: LocalDate): ApiResult<LoggedDue?> = logLock.withLock {
-        val rule = cache.value.firstOrNull { it.id == id } ?: return@withLock ApiResult.Success(null)
+        val rule = visible.value.firstOrNull { it.id == id } ?: return@withLock ApiResult.Success(null)
         if (rule.nextDueOn != on) return@withLock ApiResult.Success(null)
 
         // The duplicate check needs the list.
@@ -135,7 +160,7 @@ class RecurringRepository(
     suspend fun undoLog(logged: LoggedDue): ApiResult<Unit> = logLock.withLock {
         val (transactionId, before) = logged
         remember(before.id, before.nextDueOn, transactionId)
-        val now = cache.value.firstOrNull { it.id == before.id }
+        val now = visible.value.firstOrNull { it.id == before.id }
         if (now != null) {
             val restored = now.copy(nextDueOn = before.nextDueOn, isActive = before.isActive)
             val patched = if (restored == now) null else api.updateRecurring(before.id, restored.toUpdateDto(now))
@@ -169,7 +194,7 @@ class RecurringRepository(
     }
 
     private fun replace(updated: RecurringTransaction) =
-        cache.update { list -> list.map { if (it.id == updated.id) updated else it }.sortedWith(Order) }
+        changeAll { list -> list.map { if (it.id == updated.id) updated else it } }
 
     private companion object {
         const val KEY_UNFINISHED = "recurring_unfinished"

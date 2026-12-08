@@ -1,5 +1,6 @@
 package com.faceentry.zenny.ui.transaction
 
+import androidx.lifecycle.ViewModelStore
 import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.UndoMessage
 import zenny.shared.generated.resources.items_err_over
@@ -426,5 +427,33 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.state.awaitState { it.savedId != null }
 
         assertFalse("items" in recorded.last.bodyText(), recorded.last.bodyText())
+    }
+
+    @Test
+    fun `closing the sheet while it saves still saves and offers undo`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded)
+        vm.loaded()
+        vm.type("5", "0")
+        val store = ViewModelStore().apply { put("add", vm) }
+
+        vm.save()
+        store.clear()
+        undo.message.awaitState { it != null }
+
+        assertTrue(undo.message.value!!.canUndo)
+    }
+
+    @Test
+    fun `a save that fails after the sheet closed is still reported`() = runTest {
+        val vm = viewModel { json("{}", HttpStatusCode.UnprocessableEntity) }
+        vm.loaded()
+        vm.type("5", "0")
+        val store = ViewModelStore().apply { put("add", vm) }
+
+        vm.save()
+        store.clear()
+
+        assertEquals(false, undo.message.awaitState { it != null }?.canUndo)
     }
 }
