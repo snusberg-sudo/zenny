@@ -81,6 +81,16 @@ data class RecurringTransaction(
             return (amountYen * perYear / 12).roundToLong()
         }
 
+    /** The occurrence before [nextDueOn]; for the very first one, the date one period earlier. */
+    fun previousDue(): LocalDate {
+        var n = 0
+        while (occurrence(n) < nextDueOn) n++
+        return occurrence(n - 1)
+    }
+
+    /** True once the occurrence before this one has passed, so a bill can be paid a little early but never twice ahead. */
+    fun canLog(today: LocalDate): Boolean = isActive && today > previousDue()
+
     private fun occurrence(n: Int): LocalDate {
         val steps = n * intervalCount.coerceAtLeast(1)
         return when (frequency) {
