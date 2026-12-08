@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
@@ -116,15 +115,17 @@ fun AddSheet(
         if (state.isEditing) {
             Text(
                 stringResource(if (state.isIncome) Res.string.main_edit_income else Res.string.main_edit_purchase),
-                Modifier.semantics { heading() }, colors.ink, style = MaterialTheme.typography.titleLarge
+                Modifier.weight(1f).semantics { heading() }, colors.ink, style = MaterialTheme.typography.titleLarge
             )
         } else {
-            Segments(
-                listOf(TransactionType.Expense to stringResource(Res.string.main_purchase), TransactionType.Income to stringResource(Res.string.main_income)),
-                state.type, actions.onType, Modifier.width(188.dp)
-            )
+            // Large text on a narrow phone takes from this, not from the buttons beside it.
+            Box(Modifier.weight(1f)) {
+                Segments(
+                    listOf(TransactionType.Expense to stringResource(Res.string.main_purchase), TransactionType.Income to stringResource(Res.string.main_income)),
+                    state.type, actions.onType, Modifier.widthIn(max = 188.dp).fillMaxWidth()
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         // Receipts are expenses; income has nothing to scan.
         if (!state.isIncome && !state.isEditing) {
             val place = remember { arrayOfNulls<LayoutCoordinates>(1) }

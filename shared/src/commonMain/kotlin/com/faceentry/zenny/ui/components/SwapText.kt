@@ -10,6 +10,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.focusIn
+import androidx.compose.ui.unit.sp
 
 /** When [target] changes, the old content blurs away and the new comes into focus, both in place. */
 @Composable
@@ -59,7 +61,10 @@ fun SwapText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     color: Color = ZennyTheme.graphite.soft,
-    alignment: Alignment = Alignment.CenterStart
+    alignment: Alignment = Alignment.CenterStart,
+    /** For a line with an amount in it: it gets smaller rather than lose its end. */
+    fit: Boolean = false
 ) = Swap(text, modifier, alignment) {
-    Text(it, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val size = if (fit) TextAutoSize.StepBased(10.sp, style.fontSize, .5.sp) else null
+    Text(it, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = size)
 }

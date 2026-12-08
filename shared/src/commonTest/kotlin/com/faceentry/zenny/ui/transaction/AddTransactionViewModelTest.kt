@@ -98,7 +98,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         val state = vm.state.value
         vm.loaded()
         assertEquals(today, state.occurredOn)
-        assertTrue(state.keypadOpen)
+        assertFalse(state.detailsOpen)
         assertEquals(0L, state.amountYen)
     }
 
@@ -162,7 +162,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.save()
 
         assertEquals(Res.string.expense_err_amount, vm.state.value.saveError)
-        assertTrue(vm.state.value.keypadOpen, "the keypad comes back up to fix it")
+        assertFalse(vm.state.value.detailsOpen, "the keypad comes back up to fix it")
         assertEquals(before, recorded.count)
     }
 
@@ -261,11 +261,11 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
 
         vm.toggleDetails()
         assertTrue(vm.state.value.detailsOpen)
-        assertFalse(vm.state.value.keypadOpen)
+        assertTrue(vm.state.value.detailsOpen)
 
         vm.openKeypad()
         assertFalse(vm.state.value.detailsOpen)
-        assertTrue(vm.state.value.keypadOpen)
+        assertFalse(vm.state.value.detailsOpen)
     }
 
     @Test
@@ -389,7 +389,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
 
         vm.save()
         assertEquals(Res.string.items_err_name, vm.state.value.saveError)
-        assertFalse(vm.state.value.keypadOpen)
+        assertTrue(vm.state.value.detailsOpen)
 
         vm.items.last().name.setTextAndPlaceCursorAtEnd("Milk")
         vm.items.last().unitPrice.setTextAndPlaceCursorAtEnd("")

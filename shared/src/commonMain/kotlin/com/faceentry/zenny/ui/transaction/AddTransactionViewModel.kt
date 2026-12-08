@@ -86,7 +86,6 @@ data class AddTransactionUiState(
     val savedId: String? = null
 ) {
     val amountYen: Long get() = amountDigits.toLongOrNull() ?: 0L
-    val keypadOpen: Boolean get() = !detailsOpen
     val isEditing: Boolean get() = editingId != null
     val isIncome: Boolean get() = type == TransactionType.Income
 }

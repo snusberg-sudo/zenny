@@ -12,7 +12,6 @@ class DatesTest {
     fun `english dates read as in the prototype`() {
         assertEquals("Fri, Sep 4, 2026", date.fullDate(DateStyle.English))
         assertEquals("Fri, Sep 4", date.dayHeading(today, DateStyle.English))
-        assertEquals("Sep 4", date.monthDay(DateStyle.English))
         assertEquals("September", date.monthName(DateStyle.English))
         assertEquals("Sep", date.shortMonthName(DateStyle.English))
         assertEquals("September 2026", date.monthYear(DateStyle.English))
@@ -22,7 +21,6 @@ class DatesTest {
     fun `japanese dates use 年月日 and a bracketed weekday`() {
         assertEquals("2026年9月4日(金)", date.fullDate(DateStyle.Japanese))
         assertEquals("9月4日(金)", date.dayHeading(today, DateStyle.Japanese))
-        assertEquals("9月4日", date.monthDay(DateStyle.Japanese))
         assertEquals("9月", date.monthName(DateStyle.Japanese))
         assertEquals("9月", date.shortMonthName(DateStyle.Japanese))
         assertEquals("2026年9月", date.monthYear(DateStyle.Japanese))

@@ -266,8 +266,10 @@ private class Front(open: Boolean, private val onClosed: (Long) -> Unit) {
         val withLogo = logo.value > 0f
         if (withLogo) {
             lastPaper()
-            form.animateTo(0f, after(250))
-            glide.animateTo(1f, travel())
+            coroutineScope {
+                launch { form.animateTo(0f, after(250)) }
+                glide.animateTo(1f, travel())
+            }
         }
         stage = StageState(closed = withLogo)
         open = true
@@ -302,5 +304,5 @@ private class Front(open: Boolean, private val onClosed: (Long) -> Unit) {
 
     private fun after(millis: Int, wait: Int = 0): AnimationSpec<Float> = if (still) snap() else tween(millis, wait, FastOutSlowInEasing)
 
-    private fun travel(): AnimationSpec<Float> = if (still) snap() else spring(.86f, (2 * PI / .5).pow(2).toFloat(), .001f)
+    private fun travel(): AnimationSpec<Float> = if (still) snap() else spring(.86f, (2 * PI / .5).pow(2).toFloat(), .004f)
 }

@@ -145,6 +145,9 @@ import kotlin.math.abs
 private const val MAX_FONT_SCALE = 1.3f
 private const val HEAD = 136f
 
+/** The part of [HEAD] that is text and grows with it. */
+private const val HEAD_TEXT = 60f
+
 class MainActions(
     val onTab: (MainTab) -> Unit = {},
     val onAdd: () -> Unit = {},
@@ -182,7 +185,7 @@ fun MainScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         ) {
             Box(Modifier.focusIn { around }) { MonthBar(state, actions) }
-            Swap(state.tab, Modifier.focusIn { around }.fillMaxWidth().height((HEAD * density.fontScale.coerceAtLeast(1f)).dp), Alignment.TopStart, 8f) { tab ->
+            Swap(state.tab, Modifier.focusIn { around }.fillMaxWidth().height((HEAD + HEAD_TEXT * (density.fontScale - 1f).coerceAtLeast(0f)).dp), Alignment.TopStart, 8f) { tab ->
                 when (tab) {
                     MainTab.Home -> HomeHead(state, actions)
                     MainTab.Activity -> ActivityHead(state, search, actions)
@@ -241,13 +244,14 @@ private fun HomeHead(state: MainUiState, actions: MainActions) = Column(Modifier
     if (compare != null) {
         SwapText(
             compare,
-            Modifier.padding(top = 4.dp).then(if (state.hasEntries) Modifier else Modifier.quietClick(onClick = actions.onAdd))
+            Modifier.padding(top = 4.dp).then(if (state.hasEntries) Modifier else Modifier.quietClick(onClick = actions.onAdd)),
+            fit = true
         )
     }
     if (left != null) {
         val opens = state.ledger.isCurrent && state.budget !is PaydayBudget.StartsOn
         Box(Modifier.onGloballyPositioned(actions.onLeftPlaced).height(32.dp).quietClick(enabled = opens, onClick = actions.onLeft), Alignment.CenterStart) {
-            SwapText(left, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)), color = ZennyTheme.graphite.ink)
+            SwapText(left, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)), color = ZennyTheme.graphite.ink, fit = true)
         }
     }
 }

@@ -40,7 +40,6 @@ private val JapaneseWeekdayDay = LocalDate.Format {
     monthNumber(padding = Padding.NONE); char('月'); day(padding = Padding.NONE); char('日')
     char('('); dayOfWeek(JapaneseWeekdays); char(')')
 }
-private val EnglishMonthDay = LocalDate.Format { monthName(MonthNames.ENGLISH_ABBREVIATED); char(' '); day(padding = Padding.NONE) }
 private val JapaneseMonthDay = LocalDate.Format { monthNumber(padding = Padding.NONE); char('月'); day(padding = Padding.NONE); char('日') }
 private val EnglishMonth = LocalDate.Format { monthName(MonthNames.ENGLISH_FULL) }
 private val EnglishShortMonth = LocalDate.Format { monthName(MonthNames.ENGLISH_ABBREVIATED) }
@@ -58,10 +57,6 @@ fun LocalDate.dayHeading(today: LocalDate, style: DateStyle): String = when {
     style == DateStyle.Japanese -> format(JapaneseWeekdayDay)
     else -> format(EnglishWeekdayDay)
 }
-
-/** "Sep 8" / "9月8日". */
-fun LocalDate.monthDay(style: DateStyle): String =
-    format(if (style == DateStyle.Japanese) JapaneseMonthDay else EnglishMonthDay)
 
 /** "September" / "9月". */
 fun LocalDate.monthName(style: DateStyle): String =

@@ -11,7 +11,9 @@ iOS render the same composables. See [CLAUDE.md](./CLAUDE.md) for architecture, 
 
 ## Running
 
-- Android: `./gradlew :androidApp:installDebug`. Debug talks to `http://10.0.2.2:8000/` (the host machine from the emulator).
+- Android: `./gradlew :androidApp:installDebug`. Debug runs on made-up data inside the app; any sign-in works. Add `-Pzenny.sampleData=false` to talk to
+  `http://10.0.2.2:8000/` (the host machine from the emulator).
+- Zenny Preview (sample data at release speed, next to the real app): `./gradlew :androidApp:installPreview`, or the Preview configuration in Xcode.
 - iOS: open [`iosApp/`](./iosApp) in Xcode and run. The API URL is `ZENNY_BASE_URL` in `iosApp/Configuration/Config.xcconfig`.
 - Release (Android): `./gradlew :androidApp:assembleRelease -Pzenny.releaseBaseUrl=https://your.api/`. R8 and resource shrinking are on.
   The APK is unsigned; add a signing config before distributing.

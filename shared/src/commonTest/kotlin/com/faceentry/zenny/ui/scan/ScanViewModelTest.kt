@@ -72,7 +72,7 @@ class ScanViewModelTest : MainDispatcherTest() {
         scan.onResult(page("ローソン", "からあげクン ¥238"))
 
         assertEquals(ScanStage.Review(needsTotal = true), scan.state.value.stage)
-        assertTrue(form.state.value.keypadOpen)
+        assertFalse(form.state.value.detailsOpen)
         assertEquals(0L, form.state.value.amountYen)
         assertEquals("ローソン", form.counterparty.text.toString())
         assertEquals(1, form.items.size)

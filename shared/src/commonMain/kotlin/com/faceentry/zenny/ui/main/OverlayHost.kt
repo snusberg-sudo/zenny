@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -122,8 +123,11 @@ fun OverlayHost(
             }
             CompositionLocalProvider(LocalViewModelStoreOwner provides stores.owner(open.key)) {
                 val page = @Composable { saved.SaveableStateProvider(open.key) { content(open) } }
-                if (open.overlay is Overlay.Add) SheetLayer(isOpen, { stack.close(open.key) }, onGone, page)
-                else GrowingLayer(isOpen, { block(open)?.let(stage::rectInRoot) ?: line(open.overlay) }, onGone, page)
+                // A screen reader only gets the one on top.
+                Box(if (open == stack.open.lastOrNull()) Modifier else Modifier.clearAndSetSemantics { }) {
+                    if (open.overlay is Overlay.Add) SheetLayer(isOpen, { stack.close(open.key) }, onGone, page)
+                    else GrowingLayer(isOpen, { block(open)?.let(stage::rectInRoot) ?: line(open.overlay) }, onGone, page)
+                }
             }
         }
     }
@@ -217,6 +221,8 @@ private fun SheetLayer(isOpen: Boolean, onClose: () -> Unit, onGone: () -> Unit,
         Box(
             Modifier
                 .fillMaxSize()
+                // The sheet has its own Close button for a screen reader.
+                .clearAndSetSemantics { }
                 .then(if (isOpen) Modifier.quietClick(onClick = onClose) else Modifier)
                 .graphicsLayer { alpha = up.value }
                 .background(colors.dim)

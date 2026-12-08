@@ -4,8 +4,10 @@ Personal expense and income tracker. Kotlin Multiplatform with **shared Compose 
 Android and iOS render the same composables. Currency is JPY: amounts are whole yen,
 stored as `Long`, never a decimal type.
 
-Planned scope: expense and income tracking, OCR receipt scan, auto-categorization, search & filter,
-monthly summaries and charts, payment method tracking, subscription/recurring tracking.
+One user: its owner. No accounts for others, no sharing, no public release.
+
+**What it should look like and do** is in `docs/superpowers/specs/2026-12-08-zenny-redesign-design.md`, drawn in the mockup
+`../zenny-mock/ink-calm/index.html`. Where they differ the spec wins. (`Zenny.dc.html` is the old design.)
 
 ## Modules
 
@@ -26,17 +28,21 @@ shared/src/
 ├── commonMain/kotlin/com/faceentry/zenny/
 │   ├── data/
 │   │   ├── remote/      ZennyApi, ZennyHttpClient, TokenStore, dto/
-│   │   ├── local/       PreferencesStore (theme …); no database yet
+│   │   ├── local/       PreferencesStore (theme, language, Home's layout …); no database yet
 │   │   ├── mapper/      DTO ↔ domain
-│   │   └── repository/  AuthRepository, CategoryRepository, …
-│   ├── data/domain/     Category, ZennyThemeMode — no Compose, no Ktor imports
-│   ├── ui/theme/        Color, Shape, Type, Theme (design tokens); category colours/icons live in ui/category/
+│   │   ├── repository/  AuthRepository, CategoryRepository, …
+│   │   ├── receipt/     reading a receipt's text;  export/ the CSV;  sample/ SampleServer
+│   │   └── UndoCenter, WaitingEdits
+│   ├── data/domain/     Category, Transaction, PaydayBudget … — no Compose, no Ktor imports
 │   ├── di/              AppContainer, LocalAppContainer
-│   ├── navigation/      NavKeys
+│   ├── ui/theme/        Graphite (the palette), Type, Motion, Blur, AppLocale, ReducedMotion
+│   ├── ui/stage/        the moving blocks
+│   ├── ui/main/         AppFrame (sign-in ↔ app), the four tabs, overlays
+│   ├── ui/components/   pieces more than one screen uses
 │   └── ui/<feature>/    Screen + ViewModel + Route, one package per feature
 ├── commonMain/composeResources/   drawable/, values/, font/
-├── androidMain/  HttpEngine.android.kt (OkHttp), KeystoreTokenStore, SharedPreferencesStore, PlatformLog, ReceiptScanner (ML Kit)
-└── iosMain/      HttpEngine.ios.kt (Darwin), KeychainTokenStore, UserDefaultsStore, PlatformLog, ReceiptScanner (Vision), MainViewController.kt
+├── androidMain/  HttpEngine.android.kt (OkHttp), KeystoreTokenStore, SharedPreferencesStore, PlatformLog, ReceiptScanner (ML Kit), ShareFile
+└── iosMain/      HttpEngine.ios.kt (Darwin), KeychainTokenStore, UserDefaultsStore, PlatformLog, ReceiptScanner (Vision), ShareFile, MainViewController.kt
 ```
 
 **Default everything to `commonMain`.** Only demote to a platform source set when the
@@ -69,10 +75,9 @@ Text fields use `TextFieldState` held on the ViewModel, outside the UI state dat
 **Screens are stateless.** `XScreen(state, callbacks)` + `XRoute()` that owns the
 ViewModel and reads `LocalAppContainer`. Previews target `XScreen`.
 
-**Design tokens only.** `ZennyTheme.colors.surface`, `ZennyTheme.shapes.Field`,
-`ZennyTheme.spacing.screen`. Never a raw hex in a screen. One-off sizes from the
-prototype (14.5sp, 10.5sp captions) may stay inline; anything reused becomes a token.
-`Zenny.dc.html` (the Claude Design prototype) is the source of truth for measurements.
+**Design tokens only.** Colors come from `ZennyTheme.graphite` (`paper`, `ink`, `old`, `soft`, `tile`, `rest`, `line`),
+never a raw hex in a screen. There is no accent and no error red: errors are words in ink, next to the field.
+Category colors are stored but never shown.
 
 **Typography and fonts.** Read `MaterialTheme.typography` (built once in `ZennyTheme`); never call
 `ZennyTypography.build()` in a screen. Only Manrope ships — Japanese glyphs fall back to the platform
@@ -82,12 +87,11 @@ CJK font (checked on Android and the iOS simulator).
 `Role` (`clickable(role = Role.Button)`, `selectable(role = Role.RadioButton)`, tabs `Role.Tab`).
 Decorative icons next to a text label stay `null`.
 
-**Shared pieces** for Settings sub-screens live in `ui/components/`: `DetailHeader` + `LoadError` (`DetailScreen.kt`)
-and `SheetTextField` / `SheetLabel` / `SheetActions` for edit sheets (`Sheet.kt`). Full-screen forms (Add transaction, New
-recurring) share `FormParts.kt`: `FormHeader`, `AmountBlock`, `TileGrid` with `CategoryTile` / `PaymentTile`, `DateRow`,
-`SaveBar`. Reuse them rather than copying.
+**Shared pieces** live in `ui/components/`: `OverlayPage` (a screen over the tabs), `EditPage` + `EditLine` / `TypeOver` /
+`TypeYen` (lists edited in place), `Segments`, `ChipRow`, `MainButton`, `QuietButton`, `InkSwitch`, `InkField`, `Swap` /
+`SwapText` (words that change in place) and `RollingYen`. Reuse them rather than copying.
 
-**Errors to copy** go through `ui/common/toMessage()`. A screen with a more specific
+**Errors to copy** go through `toMessage()` (`data/remote/ApiResult.kt`). A screen with a more specific
 message handles that case first and falls through.
 
 ## Resources
@@ -95,24 +99,26 @@ message handles that case first and falls through.
 Compose Resources, not Android `res/`. Files go in
 `shared/src/commonMain/composeResources/`; accessors generate on build.
 
-- **Icons: Android XML vector drawables, not SVG** — Compose Multiplatform supports SVG everywhere *except* Android. Export from fonts.google.com/icons, style **Rounded**, weight 300.
+- **Icons: Android XML vector drawables, not SVG** — Compose Multiplatform supports SVG everywhere *except* Android. New ones match the `ic_line_*` set.
 - Filenames lowercase with underscores: `ic_mail.xml` → `Res.drawable.ic_mail`.
-- Tab icons need outlined + filled pairs (`ic_home`, `ic_home_filled`) — static exports can't animate the `FILL` axis.
+- Category, payment and settings icons are the `ic_line_*` set; the bottom bar's icons are drawn in `BottomBar.kt`, because they move.
 - Strip any `android:tint` from the XML; `Icon(tint = …)` supplies it. Newer exports fill with `@android:color/white`,
   which Compose Resources can't parse (it crashes when the icon is drawn): change it to `#000000`.
 - `androidApp/res/` holds only what the OS reads before Kotlin runs: launcher icon, `app_name`, and the window theme/background.
-- The logo (a receipt with a Z cut out) has its sources in `../zenny-mock/zenny-assets/` (SVGs, 1024 px PNG). In the app it's
-  `Res.drawable.zenny_mark`, tinted like any icon, on Sign-in and the Home header. The launcher icon is an adaptive icon
+- The logo (a receipt with a Z cut out) has its sources in `../zenny-mock/zenny-assets/` (SVGs, 1024 px PNG). White on
+  graphite. In the app `ReceiptLogo` draws it. The launcher icon is an adaptive icon
   (`drawable/ic_launcher_foreground` + `_monochrome`, `values/ic_launcher_background`); the `mipmap-*` PNGs only serve
   API 24–25 and are resized from the 1024 PNG, the round ones clipped to a circle. iOS uses the same PNG (no alpha).
 
 ## Languages
 
-English (`values/`) and Japanese (`values-ja/`). The UI follows the phone's language, or the per-app language
-in system settings: Android 13+ reads `androidApp/res/xml/locales_config.xml`, iOS reads `CFBundleLocalizations`
+English (`values/`) and Japanese (`values-ja/`). Settings has a switch; until it's used, the UI follows the phone's language, or the per-app
+language in system settings: Android 13+ reads `androidApp/res/xml/locales_config.xml`, iOS reads `CFBundleLocalizations`
 in `Info.plist` (and only runs in a language the bundle declares). Add every new string to **both** files.
+The switch goes through `PlatformLanguage` (`ui/theme/AppLocale.kt`). It must change the words in place: anything that rebuilds
+the content below it throws away the open tab.
 
-- Dates go through `ui/components/Dates.kt` (`fullDate`, `dayHeading`, `monthDay`, `monthYear`…) with `dateStyle()`,
+- Dates go through `ui/components/Dates.kt` (`fullDate`, `dayHeading`, `monthYear`…) with `dateStyle()`,
   never a `LocalDate.Format` in a screen: Japanese isn't translated month names but a different shape, 2026年9月30日(水).
   `dateStyle()` reads the `date_style` string, so dates always match the language the strings resolved to.
 - Plurals are `_one`/`_many` pairs; Japanese has no plural, so both read the same there.
@@ -124,31 +130,48 @@ in `Info.plist` (and only runs in a language the bundle declares). Add every new
 - The Japanese copy hasn't had a native speaker's review yet.
 - Category names are data from the backend, so they stay in whatever language they were created in.
 
-## Navigation
+## Moving around
 
-Navigation 3 (`NavDisplay`, no `NavController`). Two back stacks:
+There is no navigation library. Three layers, bottom to top:
 
-- **Root** (`App.kt`): `SignIn`, `MainShell`, and anything that should cover the nav bar — `AddTransaction`, `EditTransaction(id)`, `TransactionDetail(id)`, `ScanReceipt` (not built), `Categories`, `PaymentMethods`, `Recurring`, `AddRecurring`, `EditRecurring(id)`.
-- **Tabs** (`MainShell.kt`): `Home`, `Transactions` (labelled "Activity"), `Stats`, `Settings`.
+- **`AppFrame`** shows sign-in, the waiting logo or the app, by `AppPhase` (Starting, SignedOut, Loading, Failed, Ready,
+  Leaving). The logo prints while loading and the blocks burst out of it; signing out gathers them back. Each session gets its
+  own ViewModel store, cleared when it ends. The logo is skipped when loading takes under 0.3 s.
+- **The tabs** (`MainScreen`, `MainViewModel`) are plain state. Each is a `…Scene`: a pure function from state to a layout of
+  blocks and labels. Scenes have tests.
+- **Overlays** (`Overlay`, `OverlayStack`, `OverlayHost`) are the screens on top: a purchase, the add sheet, scanning, the
+  Settings pages. They grow out of the row that opened them and shrink back into it, or into the entry they made. Each opening
+  has its own ViewModel store, so Add always opens blank. The stack is `@Serializable` and survives the app being restored.
 
-**Transitions** live in `navigation/ZennyMotion.kt`. Navigation 3's Android default is a 700 ms crossfade for
-everything, so we override it: tabs and sign-in <-> app use `fadeThrough()`; a screen that opens on top of another
-(Categories, PaymentMethods, AddTransaction, TransactionDetail, EditTransaction, Recurring and its form) declares `push()`/`pop()` (a short shared-axis slide) in its `entry<…>(metadata = …)`. Nav3 reads the spec
-from the top-most entry — the new screen on a push, the outgoing one on a pop. To eyeball motion on an emulator, run
-`adb shell settings put global animator_duration_scale 10` and set it back to `1` afterwards.
+Back closes the top overlay, then goes to Home, then leaves (`NavigationBackHandler`).
 
-A key is registered in exactly one of them. The Scaffold lives in `MainShell` and nowhere
-else; feature screens return a `Column`/`LazyColumn`.
+**The block stage** (`ui/stage/`). One layer owns every block. The same `BlockKey` in two scenes is the same block, so it
+travels. `planMoves` decides what flies (about 60 at most, only what starts or ends on screen), `StageEngine` steps the
+springs, `StageDrawing` draws. It reads positions while drawing, never while composing: keep it that way, or every frame
+recomposes. The engine has no Compose state of its own and is tested directly. Rows off screen don't exist.
 
-Keys implement `NavKey`, are `@Serializable`, and descend from a sealed `ZennyRoute`
-registered in `ZennyNavConfig` — iOS has no reflection-based serialization, so
-`rememberNavBackStack` needs the explicit `SavedStateConfiguration`.
+**Motion rules.** Blocks travel; words never do, they blur and fade in place (`Swap`, `focusIn`). A tap works at once, also
+mid-animation. Durations go through `inkTween`, which jumps when the phone asks for less motion. `canBlur()` is false where
+blur is slow. To look closely, run `adb shell settings put global animator_duration_scale 8` (0 is reduced motion), then set it back to `1`.
+
+**Undo** (`UndoCenter`). Adding, deleting and marking a bill as paid show a message with Undo for 5 seconds, and nothing asks
+"are you sure?". A delete is only hidden until then; the server is told when the message goes, the app leaves the screen, or
+you sign out. Saves run in `undo.work { }`, not `viewModelScope`, so closing a screen never loses one halfway. `WaitingEdits`
+shows an edit before the server has answered.
+
+## Sample data and builds
+
+Debug and **Zenny Preview** builds answer every call from `SampleServer`, inside the app: any sign-in works except the
+password `wrongpass`, and the data starts fresh each time. Release never does. `-Pzenny.sampleData=false` makes an Android
+debug build talk to the local backend (on iOS, `ZENNY_SAMPLE_DATA` in the Xcode project). Preview runs at release speed next
+to the real app: judge smoothness there, never in a debug build.
 
 ## Tests
 
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
-iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real plugin pipeline, `ZennyApi`
-error mapping, all repositories, and the Sign-in, Category, PaymentMethod, Settings, AddTransaction (add and edit), TransactionList, TransactionDetail, Home, Stats, Recurring and RecurringEdit ViewModels, plus the pure summaries behind Home and Stats (`summarizeMonth`, `monthStats`, `monthTotals`), the recurring schedule (`occurrenceAfter`, `dueOn`, `monthlyYen`), the date formats, Japanese line breaks, and the receipt reader (`normalizeReceiptText`, `assembleLines`, `parseReceipt`).
+iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real
+plugin pipeline, all repositories, every ViewModel, undo, the sample server, the CSV, the payday sum, the recurring schedule, the
+block stage (packing, planning, springs, engine), the scenes, dates, Japanese line breaks and the receipt reader.
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use
@@ -168,8 +191,7 @@ simulator tests, then `xcodebuild -target iosApp` to exercise the Swift host, `I
 
 ## KMP gotchas
 
-- **`androidx.*` in `commonMain` is Android-only** unless JetBrains publishes an `org.jetbrains.androidx.*` mirror. navigation3, lifecycle and Compose all need the JetBrains coordinates; versions do not match the androidx ones.
-- The CMP build can lag androidx signatures. `NavDisplay.onBack` is `() -> Unit` here, not `(Int) -> Unit`.
+- **`androidx.*` in `commonMain` is Android-only** unless JetBrains publishes an `org.jetbrains.androidx.*` mirror. navigationevent, lifecycle and Compose all need the JetBrains coordinates; versions do not match the androidx ones.
 - Kotlin top-level functions become `<FileName>Kt.function()` in Swift.
 - Framework `baseName = "Shared"` — the `import Shared` in Swift is case-sensitive.
 - `gradlew` needs the execute bit committed (`git update-index --chmod=+x gradlew`) or Xcode's build phase fails.
@@ -180,6 +202,7 @@ simulator tests, then `xcodebuild -target iosApp` to exercise the Swift host, `I
 ```bash
 ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64   # real iOS compile errors
 ./gradlew :androidApp:assembleDebug
+./gradlew :androidApp:installPreview                    # Zenny Preview on a phone
 ./gradlew :androidApp:assembleRelease -Pzenny.releaseBaseUrl=https://…   # R8 + shrinkResources, unsigned
 ./gradlew :shared:allTests
 ```
@@ -189,7 +212,7 @@ directly to see the actual error.
 
 **Session.** The 401 hook is a `handleResponseExceptionWithRequest` in `ZennyHttpClient`, not `validateResponse`: with
 `expectSuccess` Ktor's built-in validator throws first, so a `validateResponse` block never runs. Sign-in opts out of the Auth
-plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `App` listens and resets the root back stack to `SignIn`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. Root back-stack entries get their own ViewModel store (`rememberViewModelStoreNavEntryDecorator` in `App`), cleared when the entry is popped, so Add transaction opens blank each time. Tab screens share the `MainShell` entry's store and outlive tab switches. A screen that reacts to a one-shot state flag (`SignInUiState.signedIn`, `AddTransactionUiState.saved`) still consumes it.
+plugin with `AuthCircuitBreaker` (otherwise a wrong password is re-sent with the old token). `AuthRepository.sessionEnded` fires on sign-out and on any 401 except the sign-in call itself; `AppViewModel` listens and goes to `SignedOut`. Anything user-specific that a repository caches must be cleared in `AppContainer.clearSessionState()`. A screen that reacts to a one-shot state flag (`SignInUiState.signedIn`) still consumes it.
 
 Logging is gated by `ZennyLog.enabled`, set from `ZennyConfig.enableLogging` (debug builds only), so
 release builds print nothing. Logcat filters: `tag:HttpClient` for requests/responses (Ktor's `Logging` is routed there
@@ -204,21 +227,22 @@ client must send `Accept: application/json` or an unauthenticated call becomes a
 ## Unsettled
 
 - **The backend** (`../zenny-backend`, Laravel) is a friend's, built for fun as backend practice, and is being finished at its own pace; local-only is off the table. It lags the app: on 2026-10-05 it served only `auth/login` and list/create/edit for categories and payment methods, with expense-only migrations. The target schema is `../zenny-mock/expense-tracker-erd.mermaid`, kept in step with `Dtos.kt`; there is no formal contract document. Until an endpoint exists, its DTO field names and path in `data/remote/` are assumptions: check `routes/api.php` and the migrations, and when they differ, agree which side changes rather than silently following either.
-- Transactions: the app models expenses and income as one `Transaction` with a `TransactionType`; categories carry a type too, and a transaction only uses its own type's categories. The wire is still the backend's `api/expenses` resource (`ExpenseDto` and friends in `data/remote/` keep that name) plus an optional `type` field: a reply without one is an expense, so a backend that only knows expenses keeps working. Create (`POST api/expenses`, sends `type`), list (`GET api/expenses`, the Activity tab: grouped by day, All / Expenses / Income switch, client-side search and filters, pull-to-refresh), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo; the type can't change once saved, so the form hides the switch) and delete (`DELETE api/expenses/{id}`, confirmed in a dialog) are wired. Edit reuses `AddTransactionRoute(transactionId = …)`. Income defaults to a `PaymentType.Bank` method. Refunds (linked to the expense they reverse) are in the ERD but not built; recurring expenses and income are under Recurring below. Expenses can carry line items (`TransactionItem`: name, whole-yen unit price, a `Double` quantity for 0.5 kg and the like, an optional 8/10 tax rate), assumed nested in the expense payload as `items` and sent whole when they change. They may cover part of the amount but not more; the rest shows as "Not itemised". The form's rows (`ItemFields`) hold `TextFieldState`s, so they live on the ViewModel; each row is two lines rather than the prototype's one so the name keeps its width on a 360dp phone. There is no receipt image yet. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
-- Receipt scanning is on-device. `ui/scan/ReceiptScanner.kt` is an `expect` composable (launching needs the Activity / a view controller): Android uses Play Services' document scanner (crop, flatten, gallery import; needs Google Play Services) and ML Kit's Japanese text model, bundled; iOS uses VisionKit's document camera (the photo picker on the simulator) and Vision (`ja-JP`, `en-US`). Both return positioned `TextFragment`s; everything after is shared in `data/receipt/`: `assembleLines` rejoins a row the recogniser split (item left, price right), `normalizeReceiptText` makes full-width ASCII and half-width katakana comparable, and `parseReceipt` takes the 合計 (never 小計, お預り or お釣り), the date (Western, 2-digit and 令和), the merchant from the header, and items with quantities, 値引 discounts and reduced-rate (8%) marks. The add form's scan button (header, expenses only) fills what was found and notes the rest. The photo isn't kept: there's no receipt storage yet. The OCR native library ships per ABI (~11 MB each), so release as an App Bundle. iOS needs `NSCameraUsageDescription` (in `iosApp/Info.plist`).
+- Transactions: the app models expenses and income as one `Transaction` with a `TransactionType`; categories carry a type too, and a transaction only uses its own type's categories. The wire is still the backend's `api/expenses` resource (`ExpenseDto` and friends in `data/remote/` keep that name) plus an optional `type` field: a reply without one is an expense, so a backend that only knows expenses keeps working. Create (`POST api/expenses`, sends `type`), list (`GET api/expenses`), edit (`PATCH api/expenses/{id}`, only changed fields; `""` clears merchant/memo; the type can't change once saved, so the form hides the switch) and delete (`DELETE api/expenses/{id}`) are wired. Edit reuses the add sheet. Income defaults to a `PaymentType.Bank` method. Refunds (linked to the expense they reverse) are in the ERD but not built; recurring expenses and income are under Recurring below. Expenses can carry line items (`TransactionItem`: name, whole-yen unit price, a `Double` quantity for 0.5 kg and the like, an optional 8/10 tax rate), assumed nested in the expense payload as `items` and sent whole when they change. They may cover part of the amount but not more; the rest shows as "Not itemised". The form's rows (`ItemFields`) hold `TextFieldState`s, so they live on the ViewModel. There is no receipt image yet. The list fetches everything — no paging or month query until the backend contract is known. Amounts go out as whole-yen `Long`; the column is `decimal(12,2)`, so replies are parsed leniently. Dates are `kotlinx.datetime.LocalDate` in the domain, ISO at the wire.
+- Receipt scanning is on-device. `ui/scan/ReceiptScanner.kt` is an `expect` composable (launching needs the Activity / a view controller): Android uses Play Services' document scanner (crop, flatten, gallery import; needs Google Play Services) and ML Kit's Japanese text model, bundled; iOS uses VisionKit's document camera (the photo picker on the simulator) and Vision (`ja-JP`, `en-US`). Both return positioned `TextFragment`s; everything after is shared in `data/receipt/`: `assembleLines` rejoins a row the recogniser split (item left, price right), `normalizeReceiptText` makes full-width ASCII and half-width katakana comparable, and `parseReceipt` takes the 合計 (never 小計, お預り or お釣り), the date (Western, 2-digit and 令和), the merchant from the header, and items with quantities, 値引 discounts and reduced-rate (8%) marks. `ScanScreen` draws the lines that were read, lifts them into their fields, and lets you check everything before adding. The photo isn't kept: there's no receipt storage yet. The OCR native library ships per ABI (~11 MB each), so release as an App Bundle. iOS needs `NSCameraUsageDescription` (in `iosApp/Info.plist`).
 - Local persistence is only the token so far: `KeystoreTokenStore` (Android, AES-GCM key in the Keystore, ciphertext in private prefs, excluded from backup) and `KeychainTokenStore` (iOS). Both are passed into `AppContainer` from the platform entry point. There is no local database yet; when one comes it is an offline cache of the server (SQLDelight or Room KMP, undecided), not a replacement for it.
-- Transaction filters (`ui/transaction/TransactionFilter.kt`) are client-side and apply live: the type (its own switch above the list, not counted as a filter and kept by Reset; switching drops category picks of the other type), categories and payment methods (any of those picked), a date range (all time, this month, this month plus the two before, or custom), and a min/max amount. They live in `TransactionListViewModel`, so they survive tab switches but not a restart.
-- Home is computed client-side from the full list, expenses only (`ui/home/MonthSummary.kt`); income shows in its recent list but not in the month card: this month's total, the change against last month up to the same day, daily average, top-5 category bars. The month starts on the 1st; nothing reads a custom month start yet. Home leaves out the prototype's scan and "See all" (Stats) links until those exist. Below the month card, a Recurring row says how many are due (or what's next) and opens Recurring; it's hidden when nothing is set up, and a failed recurring load never becomes Home's error.
-- Stats (`ui/stats/`) is computed the same way, also expenses only, and shares `categoryShares` with Home. The current month compares with last month up to the same day (like Home); a past month compares with the whole month before it. Months step back to the first expense or the start of the 6-month trend chart, whichever is earlier, and forward to the current month. The donut is a `Canvas`; the per-category list carries the numbers for screen readers.
+- Everything on Home, Activity and Stats is computed on the phone from the full list (`MonthLedger`, `monthStats`). A *bill* is an
+  expense with a `recurringId`; *everyday spending* is every other expense. This month compares with the same days last month,
+  a past month with the whole month before it. The "left until payday" line is `PaydayBudget`; the spec has its rules.
 - Recurring (`ui/recurring/`, `RecurringRepository`): bills, subscriptions and salary, modelled on the ERD's
   `recurring_transactions` at an assumed `api/recurring-transactions` (GET/POST/PATCH/DELETE, only changed fields on a
   PATCH; turning the reminder off is sent as `remind_days_before: 0`). **The app creates nothing on its own.** Anything
-  past `next_due_on` shows as due, and **Log** POSTs an ordinary expense/income with `recurring_transaction_id`, then
+  past `next_due_on` shows under Still to come, and **Mark as paid** POSTs an ordinary expense/income with `recurring_transaction_id`, then
   PATCHes `next_due_on` forward (or `is_active: false` past `end_date`). The two calls aren't atomic: a repeat log finds
-  the transaction already saved for that date and only retries the PATCH. A server-side scheduler is the intended end
+  the transaction already saved for that date and only retries the PATCH, and the phone remembers a bill paid early until the
+  server has moved its date on. A server-side scheduler is the intended end
   state; once it runs, nothing is ever overdue and the button never appears. Occurrences are counted from `start_date`
   (the 31st → Feb 28 → Mar 31), never stepped from the last one. A new item whose first charge is in the past is first due
   on or after today (no backfill); editing the date or frequency re-anchors the schedule there. The form offers Weekly /
-  Monthly / Yearly with an interval of 1. The reminder switch is saved but nothing sends a notification. The monthly figure
-  (Recurring card, Settings row) is active expenses only.
-- Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App`; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar. Accent is still hardcoded `Teal` — nothing lets the user change it.
+  Monthly / Yearly with an interval of 1. Nothing sends reminders, so the form has no switch for them.
+  The monthly figure in Settings is active expenses only.
+- Theme mode is persisted (`SettingsRepository` over `PreferencesStore`: SharedPreferences / UserDefaults) and applied in `App` and, like the language and Home's layout, stays on the phone; until the user picks one the UI follows the system. `App(onDarkThemeChange)` lets each platform match its status bar.
