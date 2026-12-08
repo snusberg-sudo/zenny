@@ -17,7 +17,11 @@ data class GraphiteColors(
     val tile: Color,
     /** Unselected bars, outlines of unpaid bills. */
     val rest: Color,
-    val line: Color
+    val line: Color,
+    /** The picked option of a [com.faceentry.zenny.ui.components.Segments]. */
+    val raised: Color,
+    /** Over the screen while a sheet is open. */
+    val dim: Color
 )
 
 object Graphite {
@@ -28,7 +32,9 @@ object Graphite {
         soft = Color(0xFF696B70),
         tile = Color(0xFFEFF0F1),
         rest = Color(0xFFB9BBBF),
-        line = Color(0xFFE2E3E5)
+        line = Color(0xFFE2E3E5),
+        raised = Color(0xFFFFFFFF),
+        dim = Color(0x4736373A)
     )
     val dark = GraphiteColors(
         paper = Color(0xFF161618),
@@ -37,6 +43,8 @@ object Graphite {
         soft = Color(0xFF9B9DA2),
         tile = Color(0xFF28292C),
         rest = Color(0xFF55575C),
-        line = Color(0xFF333437)
+        line = Color(0xFF333437),
+        raised = Color(0xFF48494D),
+        dim = Color(0x8C000000)
     )
 }

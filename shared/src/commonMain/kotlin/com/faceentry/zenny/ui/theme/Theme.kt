@@ -11,11 +11,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 
-val LocalZennyColors = staticCompositionLocalOf { zennyLightColors() }
+val LocalZennyColors = staticCompositionLocalOf { zennyColors(Graphite.light, isDark = false) }
+val LocalGraphite = staticCompositionLocalOf { Graphite.light }
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 object ZennyTheme {
     val colors: ZennyColors
         @Composable @ReadOnlyComposable get() = LocalZennyColors.current
+    val graphite: GraphiteColors
+        @Composable @ReadOnlyComposable get() = LocalGraphite.current
+
+    /** The phone asks for less motion: things jump to their place instead of moving there. */
+    val reducedMotion: Boolean
+        @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
     val shapes get() = ZennyShapes
     val spacing get() = ZennySpacing
     val elevation get() = ZennyElevation
@@ -24,13 +32,11 @@ object ZennyTheme {
 @Composable
 fun ZennyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: ZennyAccent = ZennyAccent.Teal,
     fontFamily: FontFamily = ZennyTypography.getFontFamily(),
     content: @Composable () -> Unit
 ) {
-    val colors = remember(darkTheme, accent) {
-        if (darkTheme) zennyDarkColors(accent) else zennyLightColors(accent)
-    }
+    val graphite = if (darkTheme) Graphite.dark else Graphite.light
+    val colors = remember(darkTheme) { zennyColors(graphite, darkTheme) }
     val typography = remember(fontFamily) { ZennyTypography.build(fontFamily) }
 
     val material = if (darkTheme) {
@@ -75,7 +81,11 @@ fun ZennyTheme(
         )
     }
 
-    CompositionLocalProvider(LocalZennyColors provides colors) {
+    CompositionLocalProvider(
+        LocalZennyColors provides colors,
+        LocalGraphite provides graphite,
+        LocalReducedMotion provides prefersReducedMotion()
+    ) {
         MaterialTheme(
             colorScheme = material,
             typography = typography,
