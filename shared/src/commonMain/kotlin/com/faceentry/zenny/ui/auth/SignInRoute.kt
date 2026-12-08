@@ -15,7 +15,7 @@ fun SignInRoute(
     onCreateAccount: () -> Unit,
 ) {
     val container = LocalAppContainer.current
-    val viewModel: SignInViewModel = viewModel { SignInViewModel(container.authRepository) }
+    val viewModel: SignInViewModel = viewModel { SignInViewModel(container.authRepository, container.settingsRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {

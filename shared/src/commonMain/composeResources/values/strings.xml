@@ -402,4 +402,17 @@
     <string name="scan_unavailable">The scanner isn’t available on this phone</string>
     <string name="scan_show_items">Show the items</string>
     <string name="receipt_total">Total</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_auto">Auto</string>
+    <string name="settings_light">Light</string>
+    <string name="settings_dark">Dark</string>
+    <string name="settings_payments">Payment methods</string>
+    <string name="settings_bills">Bills and salary</string>
+    <string name="settings_per_month">%1$s every month</string>
+    <string name="settings_csv">Export to CSV</string>
+    <string name="settings_csv_sub">Everything, as a spreadsheet</string>
+    <string name="home_hint">Turn things on or off, and drag to reorder.</string>
+    <string name="home_left">Money left until payday</string>
+    <string name="home_move_up">Move up</string>
+    <string name="home_move_down">Move down</string>
 </resources>

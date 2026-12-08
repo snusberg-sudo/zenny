@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.AppLanguage
 import com.faceentry.zenny.data.domain.HomeConfig
 import com.faceentry.zenny.data.domain.HomeSection
 import com.faceentry.zenny.data.domain.ZennyThemeMode
@@ -63,5 +64,41 @@ class SettingsRepositoryTest {
 
             assertEquals(HomeConfig(), SettingsRepository(prefs).homeConfig.value, saved)
         }
+    }
+
+    @Test
+    fun `auto theme clears the saved choice`() {
+        val prefs = InMemoryPreferencesStore()
+        val repo = SettingsRepository(prefs)
+        repo.setThemeMode(ZennyThemeMode.Dark)
+
+        repo.setThemeMode(null)
+
+        assertNull(repo.themeMode.value)
+        assertNull(SettingsRepository(prefs).themeMode.value)
+    }
+
+    @Test
+    fun `no language follows the phone`() {
+        assertNull(SettingsRepository(InMemoryPreferencesStore()).language.value)
+    }
+
+    @Test
+    fun `the language is saved`() {
+        val prefs = InMemoryPreferencesStore()
+
+        SettingsRepository(prefs).setLanguage(AppLanguage.Japanese)
+
+        assertEquals(AppLanguage.Japanese, SettingsRepository(prefs).language.value)
+    }
+
+    @Test
+    fun `moving a section keeps the others in order`() {
+        val config = HomeConfig()
+
+        assertEquals(listOf(HomeSection.Days, HomeSection.Everyday, HomeSection.Bills, HomeSection.Latest), config.moved(HomeSection.Days, 0).order)
+        assertEquals(listOf(HomeSection.Bills, HomeSection.Latest, HomeSection.Everyday, HomeSection.Days), config.moved(HomeSection.Everyday, 2).order)
+        assertEquals(config.order, config.moved(HomeSection.Everyday, -1).order)
+        assertEquals(HomeSection.Everyday, config.moved(HomeSection.Everyday, 9).order.last())
     }
 }

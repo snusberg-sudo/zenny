@@ -1,5 +1,6 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.AppLanguage
 import com.faceentry.zenny.data.domain.HomeConfig
 import com.faceentry.zenny.data.domain.HomeSection
 import com.faceentry.zenny.data.domain.ZennyThemeMode
@@ -17,9 +18,30 @@ class SettingsRepository(private val preferences: PreferencesStore) {
     /** `null` until the user picks one; the UI then follows the system setting. */
     val themeMode: StateFlow<ZennyThemeMode?> = _themeMode.asStateFlow()
 
-    fun setThemeMode(mode: ZennyThemeMode) {
-        preferences.putString(KEY_THEME_MODE, mode.name)
+    /** `null` goes back to following the system. */
+    fun setThemeMode(mode: ZennyThemeMode?) {
+        preferences.putString(KEY_THEME_MODE, mode?.name.orEmpty())
         _themeMode.value = mode
+    }
+
+    private val _language = MutableStateFlow(preferences.getString(KEY_LANGUAGE)?.let { saved -> AppLanguage.entries.firstOrNull { it.tag == saved } })
+
+    /** `null` until one is picked; the app then follows the phone. */
+    val language: StateFlow<AppLanguage?> = _language.asStateFlow()
+
+    fun setLanguage(language: AppLanguage) {
+        preferences.putString(KEY_LANGUAGE, language.tag)
+        _language.value = language
+    }
+
+    private val _accountEmail = MutableStateFlow(preferences.getString(KEY_EMAIL)?.ifEmpty { null })
+
+    /** Who is signed in, for Settings. `null` when signed out, or signed in before this was kept. */
+    val accountEmail: StateFlow<String?> = _accountEmail.asStateFlow()
+
+    fun setAccountEmail(email: String?) {
+        preferences.putString(KEY_EMAIL, email.orEmpty())
+        _accountEmail.value = email
     }
 
     private val _homeConfig = MutableStateFlow(preferences.getString(KEY_HOME_CONFIG)?.toHomeConfig() ?: HomeConfig())
@@ -31,6 +53,8 @@ class SettingsRepository(private val preferences: PreferencesStore) {
     }
 
     private companion object {
+        const val KEY_EMAIL = "account_email"
+        const val KEY_LANGUAGE = "language"
         const val KEY_HOME_CONFIG = "home_config"
         const val KEY_THEME_MODE = "theme_mode"
     }

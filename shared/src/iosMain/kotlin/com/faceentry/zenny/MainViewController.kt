@@ -35,11 +35,13 @@ fun MainViewController(): UIViewController {
         val container = remember { AppContainer(config, KeychainTokenStore(), UserDefaultsStore()) }
         App(
             container = container,
-            // Pins the status bar and system UI to the in-app theme instead of the phone's.
-            onDarkThemeChange = { dark ->
-                controller.overrideUserInterfaceStyle =
-                    if (dark) UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                    else UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            // Pins the status bar and system UI to the in-app theme. On Auto nothing may be pinned: Compose reads the phone's theme from here.
+            onThemeChange = { dark, follows ->
+                controller.overrideUserInterfaceStyle = when {
+                    follows -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+                    dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                    else -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+                }
             }
         )
     }

@@ -4,6 +4,10 @@ import com.faceentry.zenny.data.domain.TransactionType
 import org.jetbrains.compose.resources.DrawableResource
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.ic_line_bolt
+import zenny.shared.generated.resources.ic_line_pays
+import zenny.shared.generated.resources.ic_line_out
+import zenny.shared.generated.resources.ic_line_csv
+import zenny.shared.generated.resources.ic_line_cats
 import zenny.shared.generated.resources.ic_line_featured_seasonal_and_gifts
 import zenny.shared.generated.resources.ic_line_flight
 import zenny.shared.generated.resources.ic_line_home
@@ -52,6 +56,10 @@ private val otherIcons: Map<String, DrawableResource> = mapOf(
     "ticket" to Res.drawable.ic_line_ticket,
     "home" to Res.drawable.ic_line_home,
     "tune" to Res.drawable.ic_line_tune,
+    "cats" to Res.drawable.ic_line_cats,
+    "pays" to Res.drawable.ic_line_pays,
+    "csv" to Res.drawable.ic_line_csv,
+    "out" to Res.drawable.ic_line_out,
 )
 
 private val iconsByName: Map<String, DrawableResource> = expenseIcons + incomeIcons + otherIcons

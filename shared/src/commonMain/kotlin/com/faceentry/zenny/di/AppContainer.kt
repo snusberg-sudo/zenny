@@ -76,6 +76,7 @@ class AppContainer(
         httpClient.authProviders
             .filterIsInstance<BearerAuthProvider>()
             .forEach { it.clearToken() }
+        settingsRepository.setAccountEmail(null)
         categoryRepository.clear()
         paymentMethodRepository.clear()
         transactionRepository.clear()

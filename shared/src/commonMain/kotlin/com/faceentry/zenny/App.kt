@@ -33,10 +33,10 @@ import com.faceentry.zenny.navigation.ZennyNavConfig
 import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.main.MainRoute
-import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.recurring.RecurringEditRoute
 import com.faceentry.zenny.ui.recurring.RecurringRoute
+import com.faceentry.zenny.ui.theme.InLanguage
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.resolve
 import com.faceentry.zenny.data.domain.ZennyThemeMode
@@ -48,14 +48,15 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> {
 @Composable
 fun App(
     container: AppContainer,
-    /** Lets the platform match status-bar icons to the theme actually shown. */
-    onDarkThemeChange: (Boolean) -> Unit = {}
+    /** Lets the platform match its status bar to the theme shown; `follows` is true while that is the phone's own. */
+    onThemeChange: (dark: Boolean, follows: Boolean) -> Unit = { _, _ -> }
 ) {
     val themeMode by container.settingsRepository.themeMode.collectAsStateWithLifecycle()
     val dark = themeMode.resolve() == ZennyThemeMode.Dark
-    SideEffect { onDarkThemeChange(dark) }
+    val language by container.settingsRepository.language.collectAsStateWithLifecycle()
+    SideEffect { onThemeChange(dark, themeMode == null) }
 
-    CompositionLocalProvider(LocalAppContainer provides container) {
+    CompositionLocalProvider(LocalAppContainer provides container) { InLanguage(language) {
         ZennyTheme(darkTheme = dark) {
             // The saved token decides where we start; until it has been read, show just the background.
             var start by remember { mutableStateOf<NavKey?>(null) }
@@ -66,7 +67,7 @@ fun App(
             start?.let { AppNavigation(container, it) }
                 ?: Box(Modifier.fillMaxSize().background(ZennyTheme.colors.background))
         }
-    }
+    } }
 }
 
 @Composable
@@ -102,15 +103,10 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
             }
             entry<MainShell> {
                 MainRoute(
+                    onCategories = { backStack.add(Categories) },
+                    onPayments = { backStack.add(PaymentMethods) },
                     onBills = { backStack.add(Recurring) }
-                ) {
-                    SettingsRoute(
-                        onManageCategories = { backStack.add(Categories) },
-                        onManagePaymentMethods = { backStack.add(PaymentMethods) },
-                        onRecurring = { backStack.add(Recurring) },
-                        onExportCsv = { }
-                    )
-                }
+                )
             }
             entry<Categories>(
                 // Opens on top of Settings, so it slides in and back out along the same axis.

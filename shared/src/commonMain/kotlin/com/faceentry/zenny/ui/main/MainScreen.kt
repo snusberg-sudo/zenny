@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.faceentry.zenny.data.domain.PaydayBudget
+import com.faceentry.zenny.data.domain.AppLanguage
+import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.data.domain.TransactionType
 import com.faceentry.zenny.ui.components.BottomBar
 import com.faceentry.zenny.ui.components.ChipRow
@@ -67,6 +70,7 @@ import com.faceentry.zenny.ui.components.Segments
 import com.faceentry.zenny.ui.components.Swap
 import com.faceentry.zenny.ui.components.SwapText
 import com.faceentry.zenny.ui.components.dateStyle
+import com.faceentry.zenny.ui.components.DateStyle
 import com.faceentry.zenny.ui.components.dayMonth
 import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.components.monthName
@@ -85,6 +89,22 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.main_join
+import zenny.shared.generated.resources.main_edit_home
+import zenny.shared.generated.resources.main_edit_home_sub
+import zenny.shared.generated.resources.settings_auto
+import zenny.shared.generated.resources.settings_bills
+import zenny.shared.generated.resources.settings_categories
+import zenny.shared.generated.resources.settings_csv
+import zenny.shared.generated.resources.settings_csv_sub
+import zenny.shared.generated.resources.settings_dark
+import zenny.shared.generated.resources.settings_language
+import zenny.shared.generated.resources.settings_light
+import zenny.shared.generated.resources.settings_payments
+import zenny.shared.generated.resources.settings_per_month
+import zenny.shared.generated.resources.settings_sign_out
+import zenny.shared.generated.resources.settings_theme
+import zenny.shared.generated.resources.tab_settings
 import zenny.shared.generated.resources.action_clear_search
 import zenny.shared.generated.resources.action_retry
 import zenny.shared.generated.resources.ic_line_back
@@ -132,6 +152,8 @@ class MainActions(
     val onLeft: () -> Unit = {},
     /** Where that line is, for the screen that opens out of it. */
     val onLeftPlaced: (LayoutCoordinates) -> Unit = {},
+    val onLanguage: (AppLanguage) -> Unit = {},
+    val onTheme: (ZennyThemeMode?) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {}
 )
@@ -142,8 +164,7 @@ fun MainScreen(
     search: TextFieldState,
     stage: StageState,
     actions: MainActions,
-    adding: Boolean = false,
-    settings: @Composable () -> Unit
+    adding: Boolean = false
 ) {
     val phone = LocalDensity.current
     val density = remember(phone) { Density(phone.density, phone.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
@@ -154,23 +175,22 @@ fun MainScreen(
                 .background(ZennyTheme.graphite.paper)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         ) {
-            if (state.tab == MainTab.Settings) {
-                Box(Modifier.weight(1f)) { settings() }
-            } else {
-                MonthBar(state, actions)
-                Swap(state.tab, Modifier.fillMaxWidth().height((HEAD * density.fontScale.coerceAtLeast(1f)).dp), Alignment.TopStart, 8f) { tab ->
-                    when (tab) {
-                        MainTab.Home -> HomeHead(state, actions)
-                        MainTab.Activity -> ActivityHead(state, search, actions)
-                        else -> StatsHead(state, actions)
-                    }
+            MonthBar(state, actions)
+            Swap(state.tab, Modifier.fillMaxWidth().height((HEAD * density.fontScale.coerceAtLeast(1f)).dp), Alignment.TopStart, 8f) { tab ->
+                when (tab) {
+                    MainTab.Home -> HomeHead(state, actions)
+                    MainTab.Activity -> ActivityHead(state, search, actions)
+                    MainTab.Stats -> StatsHead(state, actions)
+                    MainTab.Settings -> SettingsHead(state, actions)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        state.loading -> Unit
-                        state.error != null && !state.hasEntries -> Problem(stringResource(state.error), actions.onRetry)
-                        else -> Stage(state, stage, actions)
-                    }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    // Settings must work without the server: signing out is there.
+                    state.tab == MainTab.Settings -> Stage(state, stage, actions)
+                    state.loading -> Unit
+                    state.error != null && !state.hasEntries -> Problem(stringResource(state.error), actions.onRetry)
+                    else -> Stage(state, stage, actions)
                 }
             }
             BottomBar(state.tab, adding, actions.onTab, actions.onAdd)
@@ -186,8 +206,13 @@ private fun MonthBar(state: MainUiState, actions: MainActions) = Row(
     val month = state.ledger.month
     val style = dateStyle()
     // A bare "December" could be any year's once you are out of this one.
-    val name = if (month.year == state.ledger.today.year) month.monthName(style) else month.monthYear(style)
+    val name = when {
+        state.tab == MainTab.Settings -> stringResource(Res.string.tab_settings)
+        month.year == state.ledger.today.year -> month.monthName(style)
+        else -> month.monthYear(style)
+    }
     SwapText(name, Modifier.weight(1f).semantics { heading() }, MaterialTheme.typography.titleLarge, ZennyTheme.graphite.ink)
+    if (state.tab == MainTab.Settings) return@Row
     Arrow(Res.drawable.ic_line_back, stringResource(Res.string.main_previous_month), state.canGoBack) { actions.onMonth(previousMonth(month)) }
     Arrow(Res.drawable.ic_line_forward, stringResource(Res.string.main_next_month), state.canGoForward) { actions.onMonth(nextMonth(month)) }
 }
@@ -333,6 +358,39 @@ private fun StatsHead(state: MainUiState, actions: MainActions) = Column(Modifie
     }
 }
 
+@Composable
+private fun SettingsHead(state: MainUiState, actions: MainActions) = Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+    val languages = listOf(AppLanguage.English to "English", AppLanguage.Japanese to "日本語")
+    val language = if (dateStyle() == DateStyle.Japanese) AppLanguage.Japanese else AppLanguage.English
+    Option(stringResource(Res.string.settings_language)) { Segments(languages, language, actions.onLanguage, it) }
+    val themes = listOf(
+        null to stringResource(Res.string.settings_auto),
+        ZennyThemeMode.Light to stringResource(Res.string.settings_light),
+        ZennyThemeMode.Dark to stringResource(Res.string.settings_dark)
+    )
+    Option(stringResource(Res.string.settings_theme)) { Segments(themes, state.theme, actions.onTheme, it) }
+}
+
+@Composable
+private fun Option(name: String, choice: @Composable (Modifier) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    SwapText(name, Modifier.width(104.dp), MaterialTheme.typography.titleMedium, ZennyTheme.graphite.ink)
+    choice(Modifier.weight(1f).semantics { contentDescription = name })
+}
+
+@Composable
+private fun settingsRows(state: MainUiState): List<SettingsRow> {
+    val joined = stringResource(Res.string.main_join)
+    fun List<String>.together() = reduceOrNull { a, b -> joined.replace("%1\$s", a).replace("%2\$s", b) }.orEmpty()
+    return listOf(
+        SettingsRow("cats", "cats", stringResource(Res.string.settings_categories), state.categories.map { it.name }.together()),
+        SettingsRow("pays", "pays", stringResource(Res.string.settings_payments), state.payments.map { it.name }.together()),
+        SettingsRow("bills", BILLS_ICON, stringResource(Res.string.settings_bills), stringResource(Res.string.settings_per_month, yen(state.billsPerMonth))),
+        SettingsRow("home", "tune", stringResource(Res.string.main_edit_home), stringResource(Res.string.main_edit_home_sub)),
+        SettingsRow("csv", "csv", stringResource(Res.string.settings_csv), stringResource(Res.string.settings_csv_sub)),
+        SettingsRow("out", "out", stringResource(Res.string.settings_sign_out), state.email.orEmpty())
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Stage(state: MainUiState, stage: StageState, actions: MainActions) {
@@ -355,13 +413,15 @@ private fun Stage(state: MainUiState, stage: StageState, actions: MainActions) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth.value - STAGE_EDGE * 2
             val ledger = state.ledger
-            val layout = remember(state.tab, ledger, state.home, state.days, state.soon, state.trend, state.filter, state.searching, state.statsMode, state.statsDay, words, width) {
+            val settings = if (state.tab == MainTab.Settings) settingsRows(state) else emptyList()
+            val layout = remember(settings, state.tab, ledger, state.home, state.days, state.soon, state.trend, state.filter, state.searching, state.statsMode, state.statsDay, words, width) {
                 when (state.tab) {
                     MainTab.Home -> homeScene(ledger, state.home, words, width)
                     MainTab.Activity -> activityScene(
                         state.days, state.soon, ledger.month, words, width, narrowed = state.searching || state.filter != ActivityFilter.All
                     )
-                    else -> statsScene(ledger, state.trend, state.statsMode, state.statsDay, words, width)
+                    MainTab.Settings -> settingsScene(settings, ledger, words, width)
+                    MainTab.Stats -> statsScene(ledger, state.trend, state.statsMode, state.statsDay, words, width)
                 }
             }
             val scene = when (state.tab) {

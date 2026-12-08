@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,18 +33,21 @@ import com.faceentry.zenny.ui.components.MainTab
 import com.faceentry.zenny.ui.components.UndoBar
 import com.faceentry.zenny.ui.recurring.DueRoute
 import com.faceentry.zenny.ui.scan.ScanRoute
+import com.faceentry.zenny.ui.settings.EditHomeScreen
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockRect
 import com.faceentry.zenny.ui.stage.rememberStageState
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 @Composable
 fun MainRoute(
-    onBills: () -> Unit,
-    settings: @Composable () -> Unit
+    onCategories: () -> Unit,
+    onPayments: () -> Unit,
+    onBills: () -> Unit
 ) {
     val container = LocalAppContainer.current
     val vm = viewModel {
@@ -54,6 +58,7 @@ fun MainRoute(
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val stage = rememberStageState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(vm) { snapshotFlow { vm.search.text.toString() }.collect { vm.onSearchChanged() } }
     LifecycleResumeEffect(vm) {
@@ -94,6 +99,13 @@ fun MainRoute(
                             "bills" -> vm.openActivity(ActivityFilter.Bills)
                             "day" -> vm.showDay(LocalDate.parse(value))
                             "month" -> vm.showMonth(LocalDate.parse("$value-01"))
+                            "set" -> when (value) {
+                                "cats" -> onCategories()
+                                "pays" -> onPayments()
+                                "bills" -> onBills()
+                                "home" -> overlays.push(Overlay.EditHome)
+                                "out" -> scope.launch { container.authRepository.signOut() }
+                            }
                             "due" -> overlays.push(Overlay.Due(value.substringBeforeLast(':'), LocalDate.parse(value.substringAfterLast(':'))))
                         }
                     }
@@ -109,6 +121,8 @@ fun MainRoute(
                     else -> onBills()
                 }
             },
+            onLanguage = vm::setLanguage,
+            onTheme = vm::setTheme,
             onLeftPlaced = { leftLine[0] = it },
             onRefresh = vm::refresh,
             onRetry = vm::retry
@@ -117,7 +131,7 @@ fun MainRoute(
     Box(Modifier.fillMaxSize()) {
         // Out of reach for a screen reader while something covers it.
         Box(if (overlays.open.isEmpty()) Modifier else Modifier.clearAndSetSemantics { }) {
-            MainScreen(state, vm.search, stage, actions, adding = overlays.open.any { it.overlay == Overlay.Add() }, settings = settings)
+            MainScreen(state, vm.search, stage, actions, adding = overlays.open.any { it.overlay == Overlay.Add() })
         }
         OverlayHost(
             overlays,
@@ -149,6 +163,7 @@ fun MainRoute(
                     },
                     onFailed = { stage.growNextFrom(null, ink) }
                 )
+                Overlay.EditHome -> EditHomeScreen(state.home, vm::setHome, close)
                 Overlay.Scan -> ScanRoute(close, vm::reveal) { id -> overlays.closeAll(BlockKey.Entry(id)) }
                 else -> Unit
             }

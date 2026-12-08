@@ -167,4 +167,18 @@ class ScenesTest {
             assertTrue(numbers.all { it.isFinite() })
         }
     }
+
+    @Test
+    fun `settings rows are 60 dp tiles`() {
+        val row = { id: String -> SettingsRow(id, "sell", id.uppercase(), "sub") }
+        val ids = listOf("cats", "pays", "bills", "home", "csv", "out")
+
+        val layout = settingsScene(ids.map(row), ledger(month), words, width)
+
+        assertEquals(ids.map { BlockKey.Group("set:$it") }, layout.blocks.map { it.key })
+        assertTrue(layout.blocks.all { it.look == BlockLook.Tile && it.rect.w == 40f && it.rowWidth == width })
+        val tops = layout.blocks.map { it.rect.y }
+        assertEquals(listOf(60f, 60f, 60f, 84f, 60f), tops.zipWithNext { a, b -> b - a }, "a line before the last two")
+        assertEquals(month.filter { !it.isIncome && it.recurringId == null }.map { it.id }.toSet(), layout.group("set:cats").members.toSet(), "purchases gather here")
+    }
 }

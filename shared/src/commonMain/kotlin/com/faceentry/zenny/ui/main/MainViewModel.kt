@@ -5,10 +5,12 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.faceentry.zenny.data.domain.AppLanguage
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.HomeConfig
 import com.faceentry.zenny.data.domain.PaydayBudget
 import com.faceentry.zenny.data.domain.PaymentMethod
+import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.data.domain.paydayBudget
 import com.faceentry.zenny.data.remote.errorOrNull
 import com.faceentry.zenny.data.remote.toMessage
@@ -47,6 +49,11 @@ data class MainUiState(
     val trend: List<MonthTotal> = emptyList(),
     val budget: PaydayBudget = PaydayBudget.NoSalary,
     val home: HomeConfig = HomeConfig(),
+    /** What active bills come to in a month. */
+    val billsPerMonth: Long = 0,
+    /** `null` follows the phone. */
+    val theme: ZennyThemeMode? = null,
+    val email: String? = null,
     val filter: ActivityFilter = ActivityFilter.All,
     val searching: Boolean = false,
     val statsMode: StatsMode = StatsMode.Category,
@@ -79,7 +86,7 @@ class MainViewModel(
         viewModelScope.launch {
             merge(
                 transactions.transactions, categories.categories, paymentMethods.paymentMethods,
-                recurring.recurring, settings.homeConfig
+                recurring.recurring, settings.homeConfig, settings.themeMode, settings.accountEmail
             ).collect { rebuild() }
         }
         load(force = false)
@@ -103,6 +110,12 @@ class MainViewModel(
         if (start < firstMonth() || start > today().monthStart()) it
         else it.copy(ledger = it.ledger.copy(month = start), statsDay = null)
     }
+
+    fun setTheme(mode: ZennyThemeMode?) = settings.setThemeMode(mode)
+
+    fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    fun setHome(config: HomeConfig) = settings.setHomeConfig(config)
 
     fun setStatsMode(mode: StatsMode) = rebuild { it.copy(statsMode = mode) }
 
@@ -178,6 +191,9 @@ class MainViewModel(
             trend = monthTotals(all.filter { !it.isIncome }, day, TREND_MONTHS),
             budget = paydayBudget(all, rules, day),
             home = settings.homeConfig.value,
+            billsPerMonth = rules.filter { it.isActive && !it.isIncome }.sumOf { it.monthlyYen },
+            theme = settings.themeMode.value,
+            email = settings.accountEmail.value,
             searching = query.isNotBlank(),
             canGoBack = month > firstMonth(),
             canGoForward = month < day.monthStart(),
