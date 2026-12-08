@@ -41,6 +41,7 @@ android {
             val releaseBaseUrl = providers.gradleProperty("zenny.releaseBaseUrl")
                 .orElse("https://api.zenny.example/").get()
             buildConfigField("String", "BASE_URL", "\"$releaseBaseUrl\"")
+            buildConfigField("boolean", "SAMPLE_DATA", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -51,6 +52,17 @@ android {
 
         debug {
             buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
+            // -Pzenny.sampleData=false talks to the local backend instead.
+            buildConfigField("boolean", "SAMPLE_DATA", providers.gradleProperty("zenny.sampleData").getOrElse("true"))
+        }
+
+        // "Zenny Preview": sample data at release speed, installed next to the real app.
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            buildConfigField("boolean", "SAMPLE_DATA", "true")
         }
     }
     compileOptions {

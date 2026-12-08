@@ -24,7 +24,9 @@ private fun baseUrl(): String =
 @OptIn(ExperimentalNativeApi::class)
 private val config = ZennyConfig(
     baseUrl = baseUrl(),
-    enableLogging = Platform.isDebugBinary
+    enableLogging = Platform.isDebugBinary,
+    // ZENNY_SAMPLE_DATA: on in the Debug and Preview configurations, off in Release.
+    sampleData = NSBundle.mainBundle.objectForInfoDictionaryKey("ZennySampleData") == "YES"
 )
 
 fun MainViewController(): UIViewController {

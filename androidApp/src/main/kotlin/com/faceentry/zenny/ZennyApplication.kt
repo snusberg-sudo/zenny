@@ -13,7 +13,7 @@ class ZennyApplication: Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(
-            ZennyConfig(BuildConfig.BASE_URL, enableLogging = BuildConfig.DEBUG),
+            ZennyConfig(BuildConfig.BASE_URL, enableLogging = BuildConfig.DEBUG, sampleData = BuildConfig.SAMPLE_DATA),
             KeystoreTokenStore(this),
             SharedPreferencesStore(this)
         )
