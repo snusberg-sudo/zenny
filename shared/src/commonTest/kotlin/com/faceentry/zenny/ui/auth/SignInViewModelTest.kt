@@ -208,4 +208,16 @@ class SignInViewModelTest : MainDispatcherTest() {
 
         assertNull(settings.accountEmail.value)
     }
+
+    @Test
+    fun `wrong password and no connection are form errors`() = runTest {
+        val wrong = viewModel { json("{}", HttpStatusCode.Unauthorized) }
+        val offline = viewModel { throw IOException("no route") }
+
+        for (vm in listOf(wrong, offline)) {
+            vm.fill("t@e.co", "password1")
+            vm.submit()
+            assertNull(vm.state.awaitState { it.error != null }.error?.field, "shown above the button, not under a field")
+        }
+    }
 }

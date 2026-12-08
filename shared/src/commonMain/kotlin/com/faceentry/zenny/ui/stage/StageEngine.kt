@@ -110,6 +110,10 @@ internal class StageEngine {
     var growFrom: BlockRect? = null
     var buttonFill: Color? = null
 
+    /** Set to have the next layout's blocks all come out of one place, or the current ones all go into it. Used once. */
+    var burstFrom: BlockRect? = null
+    var gatherInto: BlockRect? = null
+
     private var scene: Any? = null
     private var busyUntil = 0f
     private var lastFrame = 0L
@@ -126,12 +130,16 @@ internal class StageEngine {
         scene = sceneKey
         generation++
 
+        val burst = burstFrom.also { burstFrom = null }
+        val gather = gatherInto.also { gatherInto = null }
         if (reducedMotion) {
             settle(next)
             return
         }
         springs.shift(shift)
-        moveBlocks(previous?.blocks.orEmpty(), next.blocks, oldScroll, newScroll, viewport)
+        if (burst != null) burst(next.blocks, burst, newScroll, viewport)
+        else if (gather != null) gather(gather, newScroll, viewport)
+        else moveBlocks(previous?.blocks.orEmpty(), next.blocks, oldScroll, newScroll, viewport)
         changeWords(next.labels, sameScene, shift, newScroll, viewport)
     }
 
@@ -169,6 +177,34 @@ internal class StageEngine {
         byKey.keys.filter { it !in newKeys && it !in moves && byKey[it]?.leaving == null }.forEach(::drop)
         sortActors()
     }
+
+    private fun burst(blocks: List<BlockSpec>, from: BlockRect, scroll: Float, viewport: Float) {
+        byKey.keys.toList().forEach(::drop)
+        blocks.forEach { spec ->
+            put(spec)
+            if (!spec.rect.isSeen(scroll, viewport)) return@forEach
+            springs.place(spec.key, from)
+            springs.aim(spec.key, spec.rect, BLOCK_RESPONSE, BLOCK_DAMPING)
+            byKey[spec.key]?.let { it.fillFrom = buttonFill; it.changedAt = clock }
+        }
+        busyFor(CONTENT_TIME)
+        sortActors()
+    }
+
+    private fun gather(into: BlockRect, scroll: Float, viewport: Float) {
+        byKey.values.toList().forEach { actor ->
+            if (springs[actor.key]?.isSeen(scroll, viewport) != true) {
+                drop(actor.key)
+                return@forEach
+            }
+            actor.leaving = MoveKind.Gather
+            change(actor, actor.spec.copy(look = BlockLook.Solid, shade = 0f, icon = null, label = null, amount = null))
+            springs.aim(actor.key, into, response = 0.42f, damping = 0.9f)
+        }
+        sortActors()
+    }
+
+    private fun BlockRect.isSeen(scroll: Float, viewport: Float) = y + h > scroll && y < scroll + viewport
 
     private fun put(spec: BlockSpec) {
         byKey[spec.key] = Actor(spec.key, spec)

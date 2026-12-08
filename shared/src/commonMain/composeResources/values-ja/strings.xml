@@ -448,4 +448,11 @@
     <string name="bill_delete">削除</string>
     <string name="bill_add">追加</string>
     <string name="settings_csv_none">まだ書き出す記録がありません</string>
+    <string name="login_desc">サインインして、1円単位で家計を記録しましょう。</string>
+    <string name="login_again">もう一度サインインしてください</string>
+    <string name="login_email">メールアドレス</string>
+    <string name="login_password">パスワード</string>
+    <string name="login_show">表示</string>
+    <string name="login_hide">隠す</string>
+    <string name="start_retry">もう一度試す</string>
 </resources>

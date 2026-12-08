@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +41,10 @@ import com.faceentry.zenny.ui.settings.EditHomeScreen
 import com.faceentry.zenny.ui.settings.rememberFileSharer
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockRect
-import com.faceentry.zenny.ui.stage.rememberStageState
+import com.faceentry.zenny.ui.stage.StageState
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -55,7 +53,7 @@ import zenny.shared.generated.resources.settings_csv_none
 import kotlin.time.Clock
 
 @Composable
-fun MainRoute() {
+fun MainRoute(stage: StageState, onSignOut: () -> Unit) {
     val container = LocalAppContainer.current
     val vm = viewModel {
         MainViewModel(
@@ -64,8 +62,6 @@ fun MainRoute() {
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    val stage = rememberStageState()
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(vm) { snapshotFlow { vm.search.text.toString() }.collect { vm.onSearchChanged() } }
     LifecycleResumeEffect(vm) {
@@ -90,7 +86,7 @@ fun MainRoute() {
     val ink = ZennyTheme.graphite.ink
 
     val share = rememberFileSharer()
-    val actions = remember(vm, share) {
+    val actions = remember(vm, share, onSignOut) {
         MainActions(
             onTab = vm::showTab,
             onAdd = {
@@ -121,7 +117,7 @@ fun MainRoute() {
                                         transactionsCsv(entries, container.categoryRepository.categories.value, container.paymentMethodRepository.paymentMethods.value)
                                     )
                                 }
-                                "out" -> scope.launch { container.authRepository.signOut() }
+                                "out" -> onSignOut()
                             }
                             "due" -> overlays.push(Overlay.Due(value.substringBeforeLast(':'), LocalDate.parse(value.substringAfterLast(':'))))
                         }

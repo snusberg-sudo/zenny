@@ -3,6 +3,7 @@ package com.faceentry.zenny.ui.stage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 
 class StageEngineTest {
     private val button = BlockRect(0f, 600f, 350f, 54f, 16f)
@@ -43,5 +44,33 @@ class StageEngineTest {
         engine.show(listOf(row("2", 100f), row("3", 160f)))
 
         assertNotEquals(button, engine.springs[BlockKey.Entry("2")])
+    }
+
+    private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)
+
+    @Test
+    fun `a burst sends every block on screen out of one place`() {
+        val engine = engine()
+        engine.burstFrom = heart
+
+        engine.show(listOf(row("1", 100f), row("2", 160f), row("far", 2000f)))
+
+        assertEquals(heart, engine.springs[BlockKey.Entry("1")])
+        assertEquals(heart, engine.springs[BlockKey.Entry("2")])
+        assertEquals(2000f, engine.springs[BlockKey.Entry("far")]?.y)
+        assertNull(engine.burstFrom, "only once")
+    }
+
+    @Test
+    fun `gathering takes every block into one place and then they are gone`() {
+        val engine = engine(row("1", 100f), row("2", 160f), row("far", 2000f))
+        engine.gatherInto = heart
+
+        engine.show(emptyList())
+        assertEquals(2, engine.actors.size, "what is off screen just goes")
+        var nanos = 1L
+        repeat(120) { engine.tick(nanos); nanos += 16_000_000 }
+
+        assertEquals(0, engine.actors.size)
     }
 }

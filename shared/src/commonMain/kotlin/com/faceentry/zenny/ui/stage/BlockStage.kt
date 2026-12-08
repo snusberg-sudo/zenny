@@ -64,7 +64,7 @@ private const val MAX_FONT_SCALE = 1.3f
 
 /** Where the blocks are, for screens that open out of one. */
 @Stable
-class StageState {
+class StageState(closed: Boolean = false) {
     internal val engine = StageEngine()
     internal var scroll: ScrollState? = null
     internal var coordinates: LayoutCoordinates? = null
@@ -76,6 +76,28 @@ class StageState {
     /** Left out of the drawing while a screen that grew out of it stands in for it. */
     var hidden: BlockKey? by mutableStateOf(null)
 
+    /** Nothing is on the stage until [burst], or since [gather]. */
+    var closed by mutableStateOf(closed)
+        private set
+
+    val isPlaced: Boolean get() = coordinates?.isAttached == true
+
+    /** The blocks come out of [from], which is given like [rectInRoot] gives it, in [fill]. */
+    fun burst(from: BlockRect, fill: Color) {
+        engine.buttonFill = fill
+        engine.burstFrom = from.onStage()
+        closed = false
+    }
+
+    /** Everything on the stage goes into [into] and is gone. */
+    fun gather(into: BlockRect) {
+        engine.gatherInto = into.onStage()
+        closed = true
+    }
+
+    private fun BlockRect.onStage(): BlockRect? =
+        coordinates?.takeIf { it.isAttached }?.positionInRoot()?.let { copy(x = x - STAGE_EDGE - it.x / density, y = y - it.y / density) }
+
     /** Where the block is heading, in dp from the top left of the window; null if it isn't in the layout. */
     fun rectInRoot(key: BlockKey): BlockRect? {
         val rect = engine.layout?.blocks?.firstOrNull { it.key == key }?.rect ?: return null
@@ -85,15 +107,10 @@ class StageState {
 
     /** The next new row comes out of [rect], given like [rectInRoot] gives it, in [fill]. Null takes that back. */
     fun growNextFrom(rect: BlockRect?, fill: Color) {
-        val origin = coordinates?.takeIf { it.isAttached }?.positionInRoot()
         engine.buttonFill = fill
-        engine.growFrom = if (rect == null || origin == null) null
-        else rect.copy(x = rect.x - STAGE_EDGE - origin.x / density, y = rect.y - origin.y / density)
+        engine.growFrom = rect?.onStage()
     }
 }
-
-@Composable
-fun rememberStageState(): StageState = remember { StageState() }
 
 /**
  * Shows a [layout] and moves from the last one to it with springs. Blocks, icons and words are all drawn on a
@@ -125,7 +142,8 @@ fun BlockStage(
             state.scroll = scroll
             state.density = density.density
             // Has to happen before this frame is drawn: an effect would show the old blocks at the new scroll once.
-            engine.show(layout, sceneKey, oldScroll, scroll.value / density.density, viewport, reducedMotion)
+            val shown = if (state.closed) remember(layout.height) { StageLayout(emptyList(), emptyList(), layout.height) } else layout
+            engine.show(shown, sceneKey, oldScroll, scroll.value / density.density, viewport, reducedMotion)
             val generation = engine.generation
 
             LaunchedEffect(generation) {

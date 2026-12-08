@@ -29,7 +29,8 @@ enum class SignInField { Email, Password }
 
 @Immutable
 data class SignInError(
-    val field: SignInField,
+    /** `null` when it is about neither: shown above the button. */
+    val field: SignInField?,
     val message: StringResource
 )
 
@@ -111,7 +112,7 @@ class SignInViewModel(
 }
 
 private fun ZennyError.toSignInError() = SignInError(
-    field = SignInField.Password,
+    field = null,
     message = when (this) {
         ZennyError.Unauthorized -> Res.string.login_err_credentials
         ZennyError.Offline -> Res.string.err_offline

@@ -1,5 +1,9 @@
 package com.faceentry.zenny.ui.main
 
+import com.faceentry.zenny.ui.theme.inkTween
+import com.faceentry.zenny.ui.theme.focusIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -168,6 +172,8 @@ fun MainScreen(
 ) {
     val phone = LocalDensity.current
     val density = remember(phone) { Density(phone.density, phone.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
+    // Everything around the blocks comes and goes with them at sign-in and sign-out.
+    val around by animateFloatAsState(if (stage.closed) 0f else 1f, inkTween(300, FastOutSlowInEasing))
     CompositionLocalProvider(LocalDensity provides density) {
         Column(
             Modifier
@@ -175,8 +181,8 @@ fun MainScreen(
                 .background(ZennyTheme.graphite.paper)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         ) {
-            MonthBar(state, actions)
-            Swap(state.tab, Modifier.fillMaxWidth().height((HEAD * density.fontScale.coerceAtLeast(1f)).dp), Alignment.TopStart, 8f) { tab ->
+            Box(Modifier.focusIn { around }) { MonthBar(state, actions) }
+            Swap(state.tab, Modifier.focusIn { around }.fillMaxWidth().height((HEAD * density.fontScale.coerceAtLeast(1f)).dp), Alignment.TopStart, 8f) { tab ->
                 when (tab) {
                     MainTab.Home -> HomeHead(state, actions)
                     MainTab.Activity -> ActivityHead(state, search, actions)
@@ -193,7 +199,7 @@ fun MainScreen(
                     else -> Stage(state, stage, actions)
                 }
             }
-            BottomBar(state.tab, adding, actions.onTab, actions.onAdd)
+            Box(Modifier.focusIn { around }) { BottomBar(state.tab, adding, actions.onTab, actions.onAdd) }
         }
     }
 }
