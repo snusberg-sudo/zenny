@@ -447,4 +447,5 @@
     <string name="bill_pause">一時停止</string>
     <string name="bill_delete">削除</string>
     <string name="bill_add">追加</string>
+    <string name="settings_csv_none">まだ書き出す記録がありません</string>
 </resources>

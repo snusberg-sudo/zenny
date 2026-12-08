@@ -29,6 +29,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.data.domain.PaydayBudget
+import com.faceentry.zenny.data.export.transactionsCsv
 import com.faceentry.zenny.ui.components.MainTab
 import com.faceentry.zenny.ui.components.UndoBar
 import com.faceentry.zenny.ui.category.CategoryRoute
@@ -38,6 +39,7 @@ import com.faceentry.zenny.ui.recurring.RecurringEditRoute
 import com.faceentry.zenny.ui.recurring.RecurringRoute
 import com.faceentry.zenny.ui.scan.ScanRoute
 import com.faceentry.zenny.ui.settings.EditHomeScreen
+import com.faceentry.zenny.ui.settings.rememberFileSharer
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockRect
 import com.faceentry.zenny.ui.stage.rememberStageState
@@ -46,6 +48,11 @@ import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.settings_csv_none
+import kotlin.time.Clock
 
 @Composable
 fun MainRoute() {
@@ -82,7 +89,8 @@ fun MainRoute() {
     val density = LocalDensity.current.density
     val ink = ZennyTheme.graphite.ink
 
-    val actions = remember(vm) {
+    val share = rememberFileSharer()
+    val actions = remember(vm, share) {
         MainActions(
             onTab = vm::showTab,
             onAdd = {
@@ -105,6 +113,14 @@ fun MainRoute() {
                                 "pays" -> overlays.push(Overlay.Payments)
                                 "bills" -> overlays.push(Overlay.Bills)
                                 "home" -> overlays.push(Overlay.EditHome)
+                                "csv" -> {
+                                    val entries = container.transactionRepository.transactions.value
+                                    if (entries.isEmpty()) undo.say(Res.string.settings_csv_none)
+                                    else share(
+                                        "zenny-${Clock.System.todayIn(TimeZone.currentSystemDefault())}.csv",
+                                        transactionsCsv(entries, container.categoryRepository.categories.value, container.paymentMethodRepository.paymentMethods.value)
+                                    )
+                                }
                                 "out" -> scope.launch { container.authRepository.signOut() }
                             }
                             "due" -> overlays.push(Overlay.Due(value.substringBeforeLast(':'), LocalDate.parse(value.substringAfterLast(':'))))

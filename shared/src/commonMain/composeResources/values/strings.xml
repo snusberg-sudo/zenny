@@ -446,4 +446,5 @@
     <string name="bill_pause">Pause</string>
     <string name="bill_delete">Delete</string>
     <string name="bill_add">Add</string>
+    <string name="settings_csv_none">Nothing to export yet</string>
 </resources>
