@@ -57,13 +57,13 @@ internal class SceneKit(val words: SceneWords, val width: Float) {
             members = members,
             rowWidth = width
         )
-        labels += LabelSpec("row:$key", TEXT_X, y + 9f, width - TEXT_X, title, sub, amount)
+        labels += LabelSpec("row:$key", TEXT_X, y + 9f, width - TEXT_X, title, sub, amount, rides = key)
     }
 
     fun entry(transaction: Transaction, y: Float, sub: String) = row(
         key = BlockKey.Entry(transaction.id),
         y = y,
-        icon = words.icon(transaction),
+        icon = words.icon(transaction.categoryId),
         title = words.title(transaction),
         sub = sub,
         amount = (if (transaction.isIncome) "+" else "") + words.yen(transaction.amountYen)

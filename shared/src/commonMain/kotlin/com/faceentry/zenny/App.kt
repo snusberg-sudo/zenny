@@ -38,6 +38,7 @@ import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
 import com.faceentry.zenny.ui.components.MainShellPortal
+import com.faceentry.zenny.ui.main.StageProof
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.recurring.RecurringEditRoute
 import com.faceentry.zenny.ui.recurring.RecurringRoute
@@ -61,6 +62,12 @@ fun App(
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         ZennyTheme(darkTheme = dark) {
+            // Temporary, until the redesigned tabs exist: judge the moving blocks on a phone.
+            if (container.config.sampleData) {
+                StageProof(container)
+                return@ZennyTheme
+            }
+
             // The saved token decides where we start; until it has been read, show just the background.
             var start by remember { mutableStateOf<NavKey?>(null) }
             LaunchedEffect(container) {

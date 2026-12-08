@@ -318,4 +318,27 @@
     <string name="home_recurring_due_many">%1$d件が記録待ち・タップして記録</string>
     <string name="home_recurring_next">次回: %2$s %1$s</string>
     <string name="settings_recurring_summary_none">まだありません・家賃、サブスク、給料</string>
+
+    <!-- The redesigned tabs -->
+    <string name="main_everyday">日々の支出</string>
+    <string name="main_bills">固定費</string>
+    <string name="main_latest">最近の記録</string>
+    <string name="main_by_day">日別の支出</string>
+    <string name="main_edit_home">ホームを編集</string>
+    <string name="main_edit_home_sub">表示する内容を選ぶ</string>
+    <string name="main_all_paid">すべて支払い済み</string>
+    <string name="main_still_to_come">支払い予定</string>
+    <string name="main_left_to_come">支払い予定 %1$s</string>
+    <string name="main_last_months">過去6か月</string>
+    <string name="main_other">その他</string>
+    <string name="main_nothing_in">%1$sの記録はありません</string>
+    <string name="main_due">期日 %1$s</string>
+    <string name="main_join">%1$s・%2$s</string>
+    <string name="main_today">今日</string>
+    <string name="main_yesterday">昨日</string>
+    <string name="main_previous_month">前の月</string>
+    <string name="main_next_month">次の月</string>
+    <string name="main_mode_category">カテゴリ</string>
+    <string name="main_mode_day">日別</string>
+    <string name="main_mode_paid">支払い方法</string>
 </resources>

@@ -33,4 +33,14 @@ class DatesTest {
         assertEquals("Wed, Dec 31, 2025", LocalDate(2025, 12, 31).dayHeading(today, DateStyle.English))
         assertEquals("2025年12月31日(水)", LocalDate(2025, 12, 31).dayHeading(today, DateStyle.Japanese))
     }
+
+    @Test
+    fun `the redesign writes the day before the month`() {
+        assertEquals("4 Sep", date.dayMonth(DateStyle.English))
+        assertEquals("9月4日", date.dayMonth(DateStyle.Japanese))
+        assertEquals("Fri 4 Sep", date.weekdayDayMonth(today, DateStyle.English))
+        assertEquals("9月4日(金)", date.weekdayDayMonth(today, DateStyle.Japanese))
+        assertEquals("Wed 31 Dec 2025", LocalDate(2025, 12, 31).weekdayDayMonth(today, DateStyle.English))
+        assertEquals("2025年12月31日(水)", LocalDate(2025, 12, 31).weekdayDayMonth(today, DateStyle.Japanese))
+    }
 }

@@ -95,12 +95,11 @@ fun blockAt(blocks: List<BlockSpec>, x: Float, y: Float): BlockSpec? {
     var bestScore = Float.MAX_VALUE
     for (block in blocks) {
         val rect = block.rect
-        val exact = block.touch ?: block.rowWidth?.let { BlockRect(rect.x, rect.y + rect.h / 2 - ROW_HEIGHT / 2, it, ROW_HEIGHT, 0f) }
-        val reach = exact ?: rect.atLeast(MIN_TOUCH)
-        if (!reach.contains(x, y)) continue
+        if (!block.touchArea().contains(x, y)) continue
 
-        val small = exact != null || rect.w < MIN_TOUCH || rect.h < MIN_TOUCH
-        val score = if (small) (if (exact != null) 0f else rect.distanceTo(x, y)) else BIG
+        val exact = block.touch != null || block.rowWidth != null
+        val small = rect.w < MIN_TOUCH || rect.h < MIN_TOUCH
+        val score = if (exact) 0f else if (small) rect.distanceTo(x, y) else BIG
         if (score < bestScore || score == bestScore && rect.area < (best?.rect?.area ?: Float.MAX_VALUE)) {
             best = block
             bestScore = score
@@ -108,6 +107,10 @@ fun blockAt(blocks: List<BlockSpec>, x: Float, y: Float): BlockSpec? {
     }
     return best
 }
+
+/** Where a finger or a screen reader finds the block. */
+internal fun BlockSpec.touchArea(): BlockRect =
+    touch ?: rowWidth?.let { BlockRect(rect.x, rect.y + rect.h / 2 - ROW_HEIGHT / 2, it, ROW_HEIGHT, 0f) } ?: rect.atLeast(MIN_TOUCH)
 
 /** Behind every small block, whose score is a distance of at most half a touch target. */
 private const val BIG = 1000f

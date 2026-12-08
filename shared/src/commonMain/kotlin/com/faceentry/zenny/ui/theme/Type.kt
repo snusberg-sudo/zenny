@@ -17,7 +17,9 @@ object ZennyTypography {
     fun getFontFamily(): FontFamily {
         val zennyWeights = listOf(
             FontWeight.Normal,
+            FontWeight.Medium,
             FontWeight.SemiBold,
+            FontWeight(650),
             FontWeight.Bold,
             FontWeight.ExtraBold
         )

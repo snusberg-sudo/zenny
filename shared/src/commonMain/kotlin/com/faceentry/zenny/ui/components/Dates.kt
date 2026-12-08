@@ -74,3 +74,22 @@ fun LocalDate.shortMonthName(style: DateStyle): String =
 /** "September 2026" / "2026年9月". */
 fun LocalDate.monthYear(style: DateStyle): String =
     format(if (style == DateStyle.Japanese) JapaneseMonthYear else EnglishMonthYear)
+
+// The redesign puts the day first in English: "4 Sep". Japanese dates don't change.
+
+private val EnglishDayMonth = LocalDate.Format { day(padding = Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+private val EnglishWeekdayDayMonth = LocalDate.Format {
+    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' ')
+    day(padding = Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED)
+}
+
+/** "4 Sep" / "9月4日". */
+fun LocalDate.dayMonth(style: DateStyle): String =
+    format(if (style == DateStyle.Japanese) JapaneseMonthDay else EnglishDayMonth)
+
+/** "Fri 4 Sep" / "9月4日(金)"; with the year when it isn't [today]'s. */
+fun LocalDate.weekdayDayMonth(today: LocalDate, style: DateStyle): String = when {
+    style == DateStyle.Japanese -> dayHeading(today, style)
+    year != today.year -> "${format(EnglishWeekdayDayMonth)} $year"
+    else -> format(EnglishWeekdayDayMonth)
+}

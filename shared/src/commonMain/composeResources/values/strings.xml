@@ -317,4 +317,27 @@
     <string name="home_recurring_due_many">%1$d due · tap to log them</string>
     <string name="home_recurring_next">Next: %1$s on %2$s</string>
     <string name="settings_recurring_summary_none">None yet · rent, subscriptions, salary</string>
+
+    <!-- The redesigned tabs -->
+    <string name="main_everyday">Everyday spending</string>
+    <string name="main_bills">Rent and bills</string>
+    <string name="main_latest">Latest</string>
+    <string name="main_by_day">Spending by day</string>
+    <string name="main_edit_home">Edit Home</string>
+    <string name="main_edit_home_sub">Choose what you see</string>
+    <string name="main_all_paid">All paid</string>
+    <string name="main_still_to_come">Still to come</string>
+    <string name="main_left_to_come">%1$s still to come</string>
+    <string name="main_last_months">Last 6 months</string>
+    <string name="main_other">Other</string>
+    <string name="main_nothing_in">Nothing in %1$s</string>
+    <string name="main_due">Due %1$s</string>
+    <string name="main_join">%1$s, %2$s</string>
+    <string name="main_today">Today</string>
+    <string name="main_yesterday">Yesterday</string>
+    <string name="main_previous_month">Previous month</string>
+    <string name="main_next_month">Next month</string>
+    <string name="main_mode_category">Category</string>
+    <string name="main_mode_day">Day</string>
+    <string name="main_mode_paid">Paid with</string>
 </resources>

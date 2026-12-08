@@ -69,7 +69,9 @@ data class LabelSpec(
     val text: String = "",
     val sub: String? = null,
     val amount: String? = null,
-    val style: LabelStyle = LabelStyle.Row
+    val style: LabelStyle = LabelStyle.Row,
+    /** The row tile these words belong to. They follow it when rows shift within a scene. */
+    val rides: BlockKey? = null
 )
 
 @Immutable

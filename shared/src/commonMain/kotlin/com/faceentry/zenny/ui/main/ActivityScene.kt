@@ -81,7 +81,7 @@ fun activityScene(
             kit.row(
                 key = BlockKey.Group("due:${bill.rule.id}:${bill.dueOn}"),
                 y = y,
-                icon = BILLS_ICON,
+                icon = words.icon(bill.rule.categoryId),
                 title = bill.rule.name,
                 sub = words.join(words.due(bill.dueOn), words.paidWith(bill.rule.paymentMethodId)),
                 amount = words.yen(bill.rule.amountYen),

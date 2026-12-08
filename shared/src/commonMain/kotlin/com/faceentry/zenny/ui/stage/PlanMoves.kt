@@ -22,13 +22,16 @@ enum class MoveKind {
     Fade
 }
 
-/** [from] and [to] are in the new layout's content, whatever either was scrolled to. */
-data class BlockMove(val spec: BlockSpec, val kind: MoveKind, val from: BlockRect, val to: BlockRect)
+/**
+ * [from] and [to] are in the new layout's content, whatever either was scrolled to. [group] is what a
+ * [MoveKind.Split] block comes out of, or a [MoveKind.Gather] one goes into.
+ */
+data class BlockMove(val spec: BlockSpec, val kind: MoveKind, val from: BlockRect, val to: BlockRect, val group: BlockSpec? = null)
 
 /**
  * How to get from one layout to the next. Only blocks that start or end on screen are listed; any other block
- * of the new layout is simply in its place. At most [limit] blocks move and the rest fade. Those that stay,
- * then those that end on screen, then the largest go first.
+ * of the new layout is simply in its place. At most [limit] blocks move and the rest fade: those that stay go
+ * first, then those that end on screen, then the largest.
  */
 fun planMoves(
     old: List<BlockSpec>,
@@ -54,7 +57,7 @@ fun planMoves(
         val source = (spec.key as? BlockKey.Entry)?.let { oldGroupOf[it.id] }
         moves += when {
             was != null -> BlockMove(spec, MoveKind.Travel, was.rect, spec.rect)
-            source != null -> BlockMove(spec, MoveKind.Split, source.rect, spec.rect)
+            source != null -> BlockMove(spec, MoveKind.Split, source.rect, spec.rect, source)
             // Its purchases fly in from wherever they were, and this appears over them.
             spec.members.any { BlockKey.Entry(it) in oldByKey || it in oldGroupOf } -> BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
             else -> BlockMove(spec, MoveKind.Grow, spec.rect.middle(), spec.rect)
@@ -65,7 +68,7 @@ fun planMoves(
         if (spec.key in newByKey) continue
         val target = (spec.key as? BlockKey.Entry)?.let { newGroupOf[it.id] }
         moves += when {
-            target != null -> BlockMove(spec, MoveKind.Gather, spec.rect, target.rect)
+            target != null -> BlockMove(spec, MoveKind.Gather, spec.rect, target.rect, target)
             spec.key is BlockKey.Group -> BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
             else -> BlockMove(spec, MoveKind.Shrink, spec.rect, spec.rect.middle())
         }
@@ -81,11 +84,19 @@ fun planMoves(
             if (newGroupOf[id] !== target || entry in oldByKey || entry in newByKey || source.key in newByKey) continue
             if (!pairs.add(source.key to target.key)) continue
             val piece = target.copy(key = entry, icon = null, label = null, amount = null, members = emptyList())
-            moves += BlockMove(piece, MoveKind.Gather, source.rect, target.rect)
+            moves += BlockMove(piece, MoveKind.Gather, source.rect, target.rect, target)
         }
     }
 
-    val (fading, moving) = moves.filter { it.from.onScreen() || it.to.onScreen() }.partition { it.kind == MoveKind.Fade }
+    // A group on screen can hold a whole month. Its purchases far down the list would cross the screen as big slabs,
+    // so only rows that can be seen fly; the others are already in their place, or just gone.
+    fun BlockMove.isSeen() = when (kind) {
+        MoveKind.Split -> to.onScreen()
+        MoveKind.Gather -> from.onScreen()
+        else -> from.onScreen() || to.onScreen()
+    }
+
+    val (fading, moving) = moves.filter { it.isSeen() }.partition { it.kind == MoveKind.Fade }
     if (moving.size <= limit) return moving + fading
 
     val ranked = moving.sortedWith(

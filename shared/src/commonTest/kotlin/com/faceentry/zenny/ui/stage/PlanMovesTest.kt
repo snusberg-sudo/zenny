@@ -26,7 +26,7 @@ class PlanMovesTest {
         val moves = plan(listOf(category), listOf(a, b))
 
         listOf(a, b).forEach {
-            assertEquals(BlockMove(it, MoveKind.Split, groupRect, it.rect), moves.of(it))
+            assertEquals(BlockMove(it, MoveKind.Split, groupRect, it.rect, category), moves.of(it))
         }
         assertEquals(MoveKind.Fade, moves.of(category).kind)
     }
@@ -39,7 +39,7 @@ class PlanMovesTest {
         val moves = plan(listOf(a, b), listOf(day))
 
         listOf(a, b).forEach {
-            assertEquals(BlockMove(it, MoveKind.Gather, it.rect, groupRect), moves.of(it))
+            assertEquals(BlockMove(it, MoveKind.Gather, it.rect, groupRect, day), moves.of(it))
         }
         assertEquals(MoveKind.Fade, moves.of(day).kind)
     }
@@ -91,14 +91,13 @@ class PlanMovesTest {
     }
 
     @Test
-    fun `blocks that end on screen move before those that leave it`() {
+    fun `only purchases on screen fly between a list and their group`() {
         val all = List(150) { entry("$it", y = it * 60f) }
+        val category = group("cat:1", members = all.map { it.spoken })
+        val visible = (0..9).map { "$it" }
 
-        val moves = planMoves(listOf(group("cat:1", members = all.map { it.spoken })), all, 0f, 0f, viewport = 600f)
-
-        val moving = moves.filter { it.kind == MoveKind.Split }
-        assertEquals(60, moving.size)
-        assertTrue(moving.map { it.spec.spoken }.containsAll((0..9).map { "$it" }))
+        assertEquals(visible, plan(listOf(category), all).filter { it.kind == MoveKind.Split }.map { it.spec.spoken })
+        assertEquals(visible, plan(all, listOf(category)).filter { it.kind == MoveKind.Gather }.map { it.spec.spoken })
     }
 
     @Test
