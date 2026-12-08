@@ -341,4 +341,22 @@
     <string name="main_mode_category">カテゴリ</string>
     <string name="main_mode_day">日別</string>
     <string name="main_mode_paid">支払い方法</string>
+    <string name="main_no_match">一致する記録はありません</string>
+    <string name="main_less_last">先月の同じ時期より%1$s少ない</string>
+    <string name="main_more_last">先月の同じ時期より%1$s多い</string>
+    <string name="main_less_than">%2$sより%1$s少ない</string>
+    <string name="main_more_than">%2$sより%1$s多い</string>
+    <string name="main_same">前回と同じ</string>
+    <string name="main_left">給料日(%2$s)まで残り%1$s</string>
+    <string name="main_short">給料日(%2$s)まで%1$s不足</string>
+    <string name="main_kept">残った金額 %1$s</string>
+    <string name="main_overspent">収入より%1$s多い支出</string>
+    <string name="main_no_salary">給料を追加すると残りが表示されます</string>
+    <string name="main_ask_salary">給料は入りましたか?</string>
+    <string name="main_starts_payday">給料日(%1$s)から表示します</string>
+    <string name="main_first_purchase">最初の支出を追加しましょう</string>
+    <string name="main_search">検索</string>
+    <string name="main_filter_all">すべて</string>
+    <string name="main_filter_income">収入</string>
+    <string name="action_clear_search">検索を消去</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 val LocalZennyColors = staticCompositionLocalOf { zennyColors(Graphite.light, isDark = false) }
 val LocalGraphite = staticCompositionLocalOf { Graphite.light }
 val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalBlur = staticCompositionLocalOf { true }
 
 object ZennyTheme {
     val colors: ZennyColors
@@ -24,6 +25,10 @@ object ZennyTheme {
     /** The phone asks for less motion: things jump to their place instead of moving there. */
     val reducedMotion: Boolean
         @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
+
+    /** See [canBlur]. */
+    val blur: Boolean
+        @Composable @ReadOnlyComposable get() = LocalBlur.current
     val shapes get() = ZennyShapes
     val spacing get() = ZennySpacing
     val elevation get() = ZennyElevation
@@ -84,7 +89,8 @@ fun ZennyTheme(
     CompositionLocalProvider(
         LocalZennyColors provides colors,
         LocalGraphite provides graphite,
-        LocalReducedMotion provides prefersReducedMotion()
+        LocalReducedMotion provides prefersReducedMotion(),
+        LocalBlur provides canBlur()
     ) {
         MaterialTheme(
             colorScheme = material,

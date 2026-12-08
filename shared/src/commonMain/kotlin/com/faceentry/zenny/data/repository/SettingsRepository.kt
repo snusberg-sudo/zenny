@@ -1,5 +1,7 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.domain.HomeConfig
+import com.faceentry.zenny.data.domain.HomeSection
 import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.data.local.PreferencesStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +22,28 @@ class SettingsRepository(private val preferences: PreferencesStore) {
         _themeMode.value = mode
     }
 
+    private val _homeConfig = MutableStateFlow(preferences.getString(KEY_HOME_CONFIG)?.toHomeConfig() ?: HomeConfig())
+    val homeConfig: StateFlow<HomeConfig> = _homeConfig.asStateFlow()
+
+    fun setHomeConfig(config: HomeConfig) {
+        preferences.putString(KEY_HOME_CONFIG, config.saved())
+        _homeConfig.value = config
+    }
+
     private companion object {
+        const val KEY_HOME_CONFIG = "home_config"
         const val KEY_THEME_MODE = "theme_mode"
     }
+}
+
+/** "Everyday,Bills,Latest,-Days|left": the order, with a minus on what is hidden. */
+private fun HomeConfig.saved(): String =
+    order.joinToString(",") { if (it in hidden) "-${it.name}" else it.name } + if (showLeft) "|left" else "|"
+
+/** Null unless every section is there exactly once. */
+private fun String.toHomeConfig(): HomeConfig? {
+    val names = substringBefore('|').split(',')
+    val order = names.mapNotNull { name -> HomeSection.entries.firstOrNull { it.name == name.removePrefix("-") } }
+    if (names.size != order.size || order.toSet().size != HomeSection.entries.size || order.size != HomeSection.entries.size) return null
+    return HomeConfig(order, order.filterIndexedTo(mutableSetOf()) { i, _ -> names[i].startsWith("-") }, substringAfter('|', "") == "left")
 }

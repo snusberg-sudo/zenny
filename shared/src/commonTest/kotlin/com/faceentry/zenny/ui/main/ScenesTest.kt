@@ -19,7 +19,7 @@ class ScenesTest {
     private val words = SceneWords(
         everyday = "Everyday spending", bills = "Rent and bills", latest = "Latest", byDay = "Spending by day",
         editHome = "Edit Home", editHomeSub = "Choose what you see", allPaid = "All paid", stillToCome = "Still to come",
-        lastMonths = "Last 6 months", other = "Other",
+        lastMonths = "Last 6 months", other = "Other", noMatch = "No match",
         yen = { "¥$it" }, left = { "$it still to come" }, nothingIn = { "Nothing in ${if (it.month.ordinal == 11) "December" else "it"}" },
         due = { "Due $it" }, join = { a, b -> "$a, $b" }, day = { "$it" }, month = { "$it" }, monthShort = { "$it" },
         title = { it.counterparty ?: "?" }, sub = { it.categoryId }, icon = { "restaurant" }, paidWith = { it ?: "-" }

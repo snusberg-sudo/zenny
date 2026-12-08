@@ -60,6 +60,26 @@ fun activityDays(
         .map { (date, entries) -> ActivityDay(date, entries.filter { !it.isIncome }.sumOf { it.amountYen }, entries) }
 }
 
+/** Unpaid bills belong to All and to the bills filter, like the ones already paid. */
+fun activityBills(
+    upcoming: List<UpcomingBill>,
+    categories: List<Category>,
+    payments: List<PaymentMethod>,
+    filter: ActivityFilter,
+    query: String
+): List<UpcomingBill> {
+    if (filter != ActivityFilter.All && filter != ActivityFilter.Bills) return emptyList()
+    val text = query.trim()
+    if (text.isEmpty()) return upcoming
+    return upcoming.filter { bill ->
+        listOf(
+            bill.rule.name,
+            categories.firstOrNull { it.id == bill.rule.categoryId }?.name,
+            payments.firstOrNull { it.id == bill.rule.paymentMethodId }?.name
+        ).any { it != null && it.contains(text, ignoreCase = true) }
+    }
+}
+
 private val Transaction.isEveryday: Boolean get() = !isIncome && !isBill
 
 private fun String.orOther(known: Map<String, String>): String = if (this in known) this else OTHER_ID
@@ -69,7 +89,9 @@ fun activityScene(
     upcoming: List<UpcomingBill>,
     month: LocalDate,
     words: SceneWords,
-    width: Float
+    width: Float,
+    /** By a filter or a search, so an empty list doesn't mean an empty month. */
+    narrowed: Boolean = false
 ): StageLayout {
     val kit = SceneKit(words, width)
     var y = 8f
@@ -104,7 +126,7 @@ fun activityScene(
     }
 
     if (days.isEmpty() && upcoming.isEmpty()) {
-        kit.label("nothing", 20f, words.nothingIn(month.monthStart()), LabelStyle.Quiet)
+        kit.label("nothing", 20f, if (narrowed) words.noMatch else words.nothingIn(month.monthStart()), LabelStyle.Quiet)
         y = 60f
     }
     return kit.build(y)

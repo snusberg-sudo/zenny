@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
@@ -43,13 +43,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.faceentry.zenny.ui.category.categoryIcon
 import com.faceentry.zenny.ui.theme.GraphiteColors
-import com.faceentry.zenny.ui.theme.prefersReducedMotion
+import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
 
 /** Space left and right of the content. */
@@ -96,14 +95,14 @@ fun BlockStage(
     layout: StageLayout,
     sceneKey: Any,
     state: StageState,
-    colors: GraphiteColors,
-    fontFamily: FontFamily?,
     onTap: (BlockKey) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = ZennyTheme.graphite
+    val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
     val phone = LocalDensity.current
     val density = remember(phone) { Density(phone.density, phone.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
-    val reducedMotion = prefersReducedMotion()
+    val reducedMotion = ZennyTheme.reducedMotion
     val currentLayout by rememberUpdatedState(layout)
     val currentOnTap by rememberUpdatedState(onTap)
 
@@ -186,6 +185,7 @@ private fun FadingWords(
     viewport: Float
 ) {
     val words = remember(generation) { group() } ?: return
+    val blurs = ZennyTheme.blur
     Spacer(
         Modifier
             .absoluteOffset(y = words.top.dp)
@@ -195,7 +195,7 @@ private fun FadingWords(
                 state.frame
                 val current = group() === words
                 alpha = if (current) words.alpha(state.engine.clock) else 0f
-                val blur = if (current) words.blur(state.engine.clock) * density else 0f
+                val blur = if (current && blurs) words.blur(state.engine.clock) * density else 0f
                 renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
                 compositingStrategy = if (blur > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
             }

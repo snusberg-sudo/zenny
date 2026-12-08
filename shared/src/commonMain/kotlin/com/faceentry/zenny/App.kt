@@ -37,8 +37,8 @@ import com.faceentry.zenny.ui.auth.SignInRoute
 import com.faceentry.zenny.ui.category.CategoryRoute
 import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
-import com.faceentry.zenny.ui.components.MainShellPortal
-import com.faceentry.zenny.ui.main.StageProof
+import com.faceentry.zenny.ui.main.MainRoute
+import com.faceentry.zenny.ui.settings.SettingsRoute
 import com.faceentry.zenny.ui.payment.PaymentMethodRoute
 import com.faceentry.zenny.ui.recurring.RecurringEditRoute
 import com.faceentry.zenny.ui.recurring.RecurringRoute
@@ -62,12 +62,6 @@ fun App(
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         ZennyTheme(darkTheme = dark) {
-            // Temporary, until the redesigned tabs exist: judge the moving blocks on a phone.
-            if (container.config.sampleData) {
-                StageProof(container)
-                return@ZennyTheme
-            }
-
             // The saved token decides where we start; until it has been read, show just the background.
             var start by remember { mutableStateOf<NavKey?>(null) }
             LaunchedEffect(container) {
@@ -112,10 +106,18 @@ private fun AppNavigation(container: AppContainer, start: NavKey) {
                 )
             }
             entry<MainShell> {
-                MainShellPortal(
-                    rootBackStack = backStack,
-                    onAddTransaction = { backStack.add(AddTransaction) }
-                )
+                MainRoute(
+                    onAdd = { backStack.add(AddTransaction) },
+                    onOpen = { id -> backStack.add(TransactionDetail(id)) },
+                    onBills = { backStack.add(Recurring) }
+                ) {
+                    SettingsRoute(
+                        onManageCategories = { backStack.add(Categories) },
+                        onManagePaymentMethods = { backStack.add(PaymentMethods) },
+                        onRecurring = { backStack.add(Recurring) },
+                        onExportCsv = { }
+                    )
+                }
             }
             entry<Categories>(
                 // Opens on top of Settings, so it slides in and back out along the same axis.

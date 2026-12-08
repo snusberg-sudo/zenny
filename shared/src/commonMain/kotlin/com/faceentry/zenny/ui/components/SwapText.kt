@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,23 +22,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.focusIn
 
-/** One line of text. When the words change, the old ones blur away and the new ones come into focus. */
+/** When [target] changes, the old content blurs away and the new comes into focus, both in place. */
 @Composable
-fun SwapText(
-    text: String,
+fun <T> Swap(
+    target: T,
     modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyLarge,
-    color: Color = ZennyTheme.graphite.soft,
-    alignment: Alignment = Alignment.CenterStart
+    alignment: Alignment = Alignment.CenterStart,
+    blurDp: Float = 6f,
+    content: @Composable (T) -> Unit
 ) {
     val still = ZennyTheme.reducedMotion
     AnimatedContent(
-        targetState = text,
+        targetState = target,
         modifier = modifier,
-        // The fade and blur are ours; this only keeps the old words around long enough.
+        // The fade and blur are ours; this only keeps the old content around long enough.
         transitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished using null },
         contentAlignment = alignment
-    ) { words ->
+    ) { shownTarget ->
         val shown by transition.animateFloat(
             transitionSpec = {
                 when {
@@ -47,6 +48,18 @@ fun SwapText(
                 }
             }
         ) { if (it == EnterExitState.Visible) 1f else 0f }
-        Text(words, Modifier.focusIn(6f) { shown }, color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.focusIn(blurDp) { shown }) { content(shownTarget) }
     }
+}
+
+/** One line of text that swaps its words in place. */
+@Composable
+fun SwapText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    color: Color = ZennyTheme.graphite.soft,
+    alignment: Alignment = Alignment.CenterStart
+) = Swap(text, modifier, alignment) {
+    Text(it, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

@@ -340,4 +340,22 @@
     <string name="main_mode_category">Category</string>
     <string name="main_mode_day">Day</string>
     <string name="main_mode_paid">Paid with</string>
+    <string name="main_no_match">Nothing matches that</string>
+    <string name="main_less_last">%1$s less than this time last month</string>
+    <string name="main_more_last">%1$s more than this time last month</string>
+    <string name="main_less_than">%1$s less than %2$s</string>
+    <string name="main_more_than">%1$s more than %2$s</string>
+    <string name="main_same">Same as last time</string>
+    <string name="main_left">%1$s left until payday, %2$s</string>
+    <string name="main_short">%1$s short until payday, %2$s</string>
+    <string name="main_kept">%1$s not spent</string>
+    <string name="main_overspent">%1$s more than you earned</string>
+    <string name="main_no_salary">Add your salary to see what’s left</string>
+    <string name="main_ask_salary">Did your salary arrive?</string>
+    <string name="main_starts_payday">Starts on payday, %1$s</string>
+    <string name="main_first_purchase">Add your first purchase</string>
+    <string name="main_search">Search</string>
+    <string name="main_filter_all">All</string>
+    <string name="main_filter_income">Income</string>
+    <string name="action_clear_search">Clear search</string>
 </resources>

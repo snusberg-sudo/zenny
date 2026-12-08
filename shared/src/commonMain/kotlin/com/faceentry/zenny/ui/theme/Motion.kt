@@ -43,9 +43,13 @@ fun <T> inkTween(millis: Int, easing: Easing, delay: Int = 0): AnimationSpec<T> 
     if (ZennyTheme.reducedMotion) snap() else tween(millis, delay, easing)
 
 /** Words come into focus as [progress] goes from 0 to 1. Read while drawing, so it never recomposes. */
-fun Modifier.focusIn(blurDp: Float = 8f, progress: () -> Float): Modifier = graphicsLayer {
-    val shown = progress().coerceIn(0f, 1f)
-    alpha = shown
-    val blur = (1f - shown) * blurDp * density
-    renderEffect = if (blur > .5f && shown > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
+@Composable
+fun Modifier.focusIn(blurDp: Float = 8f, progress: () -> Float): Modifier {
+    val blurs = ZennyTheme.blur
+    return graphicsLayer {
+        val shown = progress().coerceIn(0f, 1f)
+        alpha = shown
+        val blur = if (blurs && shown > 0f) (1f - shown) * blurDp * density else 0f
+        renderEffect = if (blur > .5f) BlurEffect(blur, blur, TileMode.Decal) else null
+    }
 }
