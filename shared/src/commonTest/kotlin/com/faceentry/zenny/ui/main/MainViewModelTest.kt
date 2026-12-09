@@ -79,6 +79,16 @@ class MainViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun `turning animations off shows at once`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+
+        vm.setAnimations(false)
+
+        assertEquals(false, vm.state.awaitState { !it.animations }.animations)
+    }
+
+    @Test
     fun `a failed load shows an error`() = runTest {
         val state = viewModel("{}", HttpStatusCode.Forbidden).loaded()
 

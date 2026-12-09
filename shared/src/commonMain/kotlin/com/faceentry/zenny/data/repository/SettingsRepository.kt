@@ -52,7 +52,20 @@ class SettingsRepository(private val preferences: PreferencesStore) {
         _homeConfig.value = config
     }
 
+    private val _animations = MutableStateFlow(preferences.getString(KEY_ANIMATIONS) != OFF)
+
+    /** On until turned off. Off moves nothing, as if the phone asked for less motion. */
+    val animations: StateFlow<Boolean> = _animations.asStateFlow()
+
+    fun setAnimations(on: Boolean) {
+        preferences.putString(KEY_ANIMATIONS, if (on) ON else OFF)
+        _animations.value = on
+    }
+
     private companion object {
+        const val KEY_ANIMATIONS = "animations"
+        const val ON = "on"
+        const val OFF = "off"
         const val KEY_EMAIL = "account_email"
         const val KEY_LANGUAGE = "language"
         const val KEY_HOME_CONFIG = "home_config"

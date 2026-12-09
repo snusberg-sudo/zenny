@@ -93,6 +93,20 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `animations are on until turned off`() {
+        assertEquals(true, SettingsRepository(InMemoryPreferencesStore()).animations.value)
+    }
+
+    @Test
+    fun `turning animations off is saved`() {
+        val prefs = InMemoryPreferencesStore()
+        SettingsRepository(prefs).setAnimations(false)
+
+        assertEquals("off", prefs.getString("animations"))
+        assertEquals(false, SettingsRepository(prefs).animations.value)
+    }
+
+    @Test
     fun `moving a section keeps the others in order`() {
         val config = HomeConfig()
 

@@ -19,7 +19,7 @@ object ZennyTheme {
     val graphite: GraphiteColors
         @Composable @ReadOnlyComposable get() = LocalGraphite.current
 
-    /** The phone asks for less motion: things jump to their place instead of moving there. */
+    /** The phone asks for less motion, or Animations is off in Settings: things jump to their place instead of moving there. */
     val reducedMotion: Boolean
         @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
 
@@ -28,10 +28,14 @@ object ZennyTheme {
         @Composable @ReadOnlyComposable get() = LocalBlur.current
 }
 
+/** Either one is enough: the phone asking for less motion wins over Animations being on. */
+internal fun reduceMotion(phoneAsks: Boolean, animations: Boolean): Boolean = phoneAsks || !animations
+
 @Composable
 fun ZennyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     fontFamily: FontFamily = ZennyTypography.getFontFamily(),
+    animations: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val graphite = if (darkTheme) Graphite.dark else Graphite.light
@@ -60,7 +64,7 @@ fun ZennyTheme(
 
     CompositionLocalProvider(
         LocalGraphite provides graphite,
-        LocalReducedMotion provides prefersReducedMotion(),
+        LocalReducedMotion provides reduceMotion(prefersReducedMotion(), animations),
         LocalBlur provides canBlur()
     ) {
         MaterialTheme(

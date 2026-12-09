@@ -54,6 +54,8 @@ data class MainUiState(
     /** `null` follows the phone. */
     val theme: ZennyThemeMode? = null,
     val email: String? = null,
+    /** Animations in Settings; off moves nothing. */
+    val animations: Boolean = true,
     val filter: ActivityFilter = ActivityFilter.All,
     val searching: Boolean = false,
     val statsMode: StatsMode = StatsMode.Category,
@@ -86,7 +88,8 @@ class MainViewModel(
         viewModelScope.launch {
             merge(
                 transactions.transactions, categories.categories, paymentMethods.paymentMethods,
-                recurring.recurring, settings.homeConfig, settings.themeMode, settings.accountEmail
+                recurring.recurring, settings.homeConfig, settings.themeMode, settings.accountEmail,
+                settings.animations
             ).collect { rebuild() }
         }
         load(force = false)
@@ -114,6 +117,8 @@ class MainViewModel(
     fun setTheme(mode: ZennyThemeMode?) = settings.setThemeMode(mode)
 
     fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    fun setAnimations(on: Boolean) = settings.setAnimations(on)
 
     fun setHome(config: HomeConfig) = settings.setHomeConfig(config)
 
@@ -194,6 +199,7 @@ class MainViewModel(
             billsPerMonth = rules.filter { it.isActive && !it.isIncome }.sumOf { it.monthlyYen },
             theme = settings.themeMode.value,
             email = settings.accountEmail.value,
+            animations = settings.animations.value,
             searching = query.isNotBlank(),
             canGoBack = month > firstMonth(),
             canGoForward = month < day.monthStart(),
