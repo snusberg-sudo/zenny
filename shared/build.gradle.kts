@@ -33,17 +33,10 @@ kotlin {
        withHostTest {
            isIncludeAndroidResources = true
        }
-       withDeviceTestBuilder {
-           sourceSetTreeName = "test"
-       }.configure {
-           instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-       }
     }
     
     sourceSets {
         androidMain.dependencies {
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.activity.compose)
             // Receipt scanning: Play Services' document scanner, and the Japanese text model bundled in the APK.
@@ -60,6 +53,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.androidx.navigationevent.compose)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.core)
@@ -80,6 +74,8 @@ kotlin {
     }
 }
 
+// Debug-only tooling for IDE previews. Never `implementation` in androidMain: that ships ui-tooling and its exported
+// PreviewActivity in the release APK (CI checks).
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }

@@ -36,6 +36,13 @@ jobs:
       - name: Test and build
         run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleRelease --stacktrace
 
+      # ui-tooling is debug-only: in release it ships an exported PreviewActivity.
+      - name: Release carries no Compose debug tooling
+        run: |
+          if ./gradlew -q :androidApp:dependencies --configuration releaseRuntimeClasspath | grep -q 'compose.ui:ui-tooling:'; then
+            echo "ui-tooling is on the release classpath (it ships an exported PreviewActivity)"; exit 1
+          fi
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
