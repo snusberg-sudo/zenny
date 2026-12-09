@@ -15,11 +15,16 @@ One user: its owner. No accounts for others, no sharing, no public release.
 zenny-mobile/
 ├── shared/         ← everything: data layer, domain, and the Compose UI
 ├── androidApp/     ← MainActivity, ZennyApplication, res/, manifest. Nothing else.
+├── baselineprofile/ ← generates androidApp's Baseline Profile (startup and the four tabs) on sample data
 └── iosApp/         ← Xcode project; ContentView wraps MainViewControllerKt
 ```
 
 `androidApp` and `iosApp` are thin entry points. If a screen or a repository is being
 added there, it belongs in `shared` instead.
+
+The Baseline Profile is generated from the plugin's non-minified release build, which (like `benchmarkRelease`)
+answers from `SampleServer` so the journey can sign in; Preview ships the same profile. Regenerate it after big UI
+changes. ui-tooling stays out of release: never `implementation` it in `androidMain` (CI checks).
 
 ## Source sets
 
@@ -207,6 +212,7 @@ simulator tests, then `xcodebuild -target iosApp` to exercise the Swift host, `I
 ./gradlew :androidApp:installPreview                    # Zenny Preview on a phone
 ./gradlew :androidApp:assembleRelease -Pzenny.releaseBaseUrl=https://…   # R8 + shrinkResources, unsigned
 ./gradlew :shared:allTests
+./gradlew :androidApp:generateReleaseBaselineProfile   # English emulator/phone connected; commit androidApp/src/release/generated/
 ```
 
 Xcode swallows Gradle failures into "PhaseScriptExecution failed" — run the link task

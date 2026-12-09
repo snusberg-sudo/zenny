@@ -1,8 +1,10 @@
+import com.android.build.api.variant.BuildConfigField
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.baselineprofile)
 }
 
 kotlin {
@@ -14,6 +16,9 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    // Installs the Baseline Profile on a sideloaded APK; Play would do it for an app from the store.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     debugImplementation(libs.compose.uiTooling)
 }
@@ -71,5 +76,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // One profile, generated from release (:androidApp:generateReleaseBaselineProfile), shipped by Preview too.
+    sourceSets.getByName("preview").baselineProfiles.srcDir("src/release/generated/baselineProfiles")
+}
+
+baselineProfile {
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+}
+
+// The plugin's profiling builds of release never ship. They answer from SampleServer so the journey can sign in
+// without a backend; release itself keeps SAMPLE_DATA=false.
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")) {
+            variant.buildConfigFields?.put("SAMPLE_DATA", BuildConfigField("boolean", "true", "Baseline Profile journey"))
+        }
     }
 }
