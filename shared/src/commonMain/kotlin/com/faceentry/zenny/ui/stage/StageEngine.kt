@@ -27,8 +27,12 @@ internal class Actor(val key: BlockKey, var spec: BlockSpec) {
 
     fun alpha(clock: Float): Float = blend(alphaFrom, alphaTo, (clock - alphaAt) / alphaTime)
 
-    /** 0 to 1 while one look turns into the next. */
-    fun change(clock: Float): Float = ((clock - changedAt) / LOOK_TIME).coerceIn(0f, 1f)
+    /** 0 to 1 while one look turns into the next: mostly early, so the colour has turned before the block lands. */
+    fun change(clock: Float): Float {
+        val t = ((clock - changedAt) / LOOK_TIME).coerceIn(0f, 1f)
+        val left = 1f - t
+        return 1f - left * left * left
+    }
 
     /** How much of [was]'s icon or words still shows: they fade as slowly as any other words. */
     fun oldContents(clock: Float): Float =
@@ -39,7 +43,7 @@ internal class Actor(val key: BlockKey, var spec: BlockSpec) {
         if (changedAt < 0f) 1f else ((clock - changedAt - 0.16f) / 0.3f).coerceIn(0f, 1f)
 
     companion object {
-        const val LOOK_TIME = 0.35f
+        const val LOOK_TIME = 0.22f
         const val WORDS_OUT = 0.18f
     }
 }

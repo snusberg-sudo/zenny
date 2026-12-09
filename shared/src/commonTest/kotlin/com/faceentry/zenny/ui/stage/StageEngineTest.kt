@@ -87,6 +87,17 @@ class StageEngineTest {
         assertTrue(actor.oldContents(engine.clock) in 0.2f..0.5f, "about a third left at 0.128 s")
     }
 
+    @Test
+    fun `a block has nearly its new colour a fifth of a second into a move`() {
+        val engine = engine(row("1", 100f))
+        var nanos = 1L
+        engine.tick(nanos)
+        engine.show(listOf(row("1", 400f).copy(look = BlockLook.Solid)))
+        repeat(12) { nanos += 16_000_000L; engine.tick(nanos) }
+
+        assertTrue(engine[BlockKey.Entry("1")]!!.change(engine.clock) >= 0.95f)
+    }
+
     private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)
 
     @Test
