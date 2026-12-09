@@ -21,10 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -52,6 +54,7 @@ import com.faceentry.zenny.ui.stage.StageState
 import com.faceentry.zenny.ui.theme.InkMotion
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.focusIn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.max
@@ -109,14 +112,18 @@ fun OverlayHost(
     val shown = remember { mutableStateListOf<OpenOverlay>() }
     stack.open.forEach { if (it !in shown) shown += it }
 
-    // The lowest screen that came out of a block stands in for it.
-    SideEffect { stage.hidden = shown.firstNotNullOfOrNull(::block) }
+    // Screens grown far enough to stand in for their rows; the lowest one hides its row.
+    val covering = remember { mutableStateSetOf<Long>() }
+    // Read here so a change recomposes; the rows' places are read only in the side effect, never while composing.
+    val coveringNow = covering.toSet()
+    SideEffect { stage.hidden = hiddenRow(shown.map(::block), coveringNow, shown.map { it.key }) }
 
     shown.toList().forEach { open ->
         key(open.key) {
             val isOpen = open in stack.open
             val onGone = {
                 shown -= open
+                covering -= open.key
                 stack.landings -= open.key
                 stores.clear(open.key)
                 saved.removeState(open.key)
@@ -126,7 +133,13 @@ fun OverlayHost(
                 // A screen reader only gets the one on top.
                 Box(if (open == stack.open.lastOrNull()) Modifier else Modifier.clearAndSetSemantics { }) {
                     if (open.overlay is Overlay.Add) SheetLayer(isOpen, { stack.close(open.key) }, onGone, page)
-                    else GrowingLayer(isOpen, { block(open)?.let(stage::rectInRoot) ?: line(open.overlay) }, onGone, page)
+                    else GrowingLayer(
+                        isOpen,
+                        { block(open)?.let(stage::rectInRoot) ?: line(open.overlay) },
+                        onCovering = { if (it) covering += open.key else covering -= open.key },
+                        onGone,
+                        page
+                    )
                 }
             }
         }
@@ -137,7 +150,13 @@ private fun <T> openSpring(response: Double, damping: Float) =
     spring<T>(dampingRatio = damping, stiffness = (2 * PI / response).pow(2).toFloat())
 
 @Composable
-private fun GrowingLayer(isOpen: Boolean, origin: () -> BlockRect?, onGone: () -> Unit, content: @Composable () -> Unit) {
+private fun GrowingLayer(
+    isOpen: Boolean,
+    origin: () -> BlockRect?,
+    onCovering: (Boolean) -> Unit,
+    onGone: () -> Unit,
+    content: @Composable () -> Unit
+) {
     val colors = ZennyTheme.graphite
     val still = ZennyTheme.reducedMotion
     var from by remember { mutableStateOf(origin()) }
@@ -145,6 +164,11 @@ private fun GrowingLayer(isOpen: Boolean, origin: () -> BlockRect?, onGone: () -
     var opened by rememberSaveable { mutableStateOf(false) }
     val grown = remember { Animatable(if (opened) 1f else 0f) }
     val words = remember { Animatable(if (opened) 1f else 0f) }
+
+    // Until it covers its row, the row itself shows through.
+    LaunchedEffect(Unit) {
+        snapshotFlow { covers(grown.value) }.distinctUntilChanged().collect(onCovering)
+    }
 
     LaunchedEffect(isOpen) {
         if (isOpen) {
@@ -178,6 +202,7 @@ private fun GrowingLayer(isOpen: Boolean, origin: () -> BlockRect?, onGone: () -
                         alpha = t.coerceIn(0f, 1f)
                         return@graphicsLayer
                     }
+                    alpha = windowAlpha(t)
                     val x = between(start.x * density, 0f, t)
                     val y = between(start.y * density, 0f, t)
                     translationX = x
