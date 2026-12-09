@@ -67,10 +67,18 @@ internal class LabelGroup(
         return if (arriving) blend(alphaFrom, 1f, 1 - (1 - t) * (1 - t)) else alphaFrom * (1 - t)
     }
 
-    /** In dp. Steps rather than slides: each new radius makes the phone blur again, and the fade hides the steps. */
+    /**
+     * In dp. Steps rather than slides: each new radius makes the phone blur again, and the fade hides the steps.
+     * Arriving words start sharper than leaving ones end, so something always reads while a tab changes.
+     */
     fun blur(clock: Float): Float {
         val t = progress(clock)
-        val sharpness = if (arriving) t else 1 - t
+        if (arriving) return when {
+            t < 0.3f -> 4f
+            t < 0.6f -> 2f
+            else -> 0f
+        }
+        val sharpness = 1 - t
         return when {
             sharpness < 0.3f -> 6f
             sharpness < 0.55f -> 4f
@@ -84,7 +92,8 @@ internal class LabelGroup(
     val endsAt: Float get() = startedAt + if (arriving) WAIT + ARRIVE else LEAVE
 
     private companion object {
-        const val WAIT = 0.06f
+        /** New words start as the old ones start to go. */
+        const val WAIT = 0f
         const val ARRIVE = 0.36f
         const val LEAVE = 0.18f
     }

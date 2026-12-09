@@ -98,6 +98,17 @@ class StageEngineTest {
         assertTrue(engine[BlockKey.Entry("1")]!!.change(engine.clock) >= 0.95f)
     }
 
+    @Test
+    fun `new words are already showing while the old ones go`() {
+        val coming = LabelGroup(emptyList(), 0f, 0f, startedAt = 0f, alphaFrom = 0f, arriving = true)
+        val going = LabelGroup(emptyList(), 0f, 0f, startedAt = 0f, alphaFrom = 1f, arriving = false)
+
+        assertTrue(coming.alpha(0.09f) >= 0.35f)
+        assertTrue(going.alpha(0.09f) > 0f)
+        assertTrue(coming.blur(0.09f) <= going.blur(0.09f))
+        assertEquals(1f, coming.alpha(0.36f))
+    }
+
     private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)
 
     @Test
