@@ -79,7 +79,8 @@ private fun SceneKit.categoryBlocks(ledger: MonthLedger, y: Float) {
             label = name,
             amount = amount,
             spoken = words.join(name, amount),
-            members = group.entries.map { it.id }
+            members = group.entries.map { it.id },
+            weights = group.entries.map { it.amountYen }
         )
     }
 }

@@ -51,6 +51,8 @@ data class BlockSpec(
     val spoken: String,
     /** The transactions a group stands for; they fly out of it and back into it. */
     val members: List<String> = emptyList(),
+    /** What each of [members] counts for, in the same order: a piece between two groups is as big as its share. Empty counts each the same. */
+    val weights: List<Long> = emptyList(),
     /** Set for rows: the whole row is the touch target. */
     val rowWidth: Float? = null,
     /** An exact touch area, for bars too thin to hit. */

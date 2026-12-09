@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -145,12 +144,14 @@ fun BlockStage(
             val shown = if (state.closed) remember(layout.height) { StageLayout(emptyList(), emptyList(), layout.height) } else layout
             engine.show(shown, sceneKey, oldScroll, scroll.value / density.density, viewport, reducedMotion)
             val generation = engine.generation
+            val animating = remember(generation) { mutableStateOf(true) }
 
             LaunchedEffect(generation) {
                 do {
                     val busy = withFrameNanos { engine.tick(it) }
                     state.frame++
                 } while (busy)
+                animating.value = false
             }
 
             val measurer = rememberTextMeasurer(cacheSize = 400)
@@ -182,8 +183,8 @@ fun BlockStage(
                             drawLabels(engine.staying, colors, text, window(chunk, viewport)) { engine.rideOffset(it) }
                         }
                 ) {
-                    FadingWords({ engine.departing }, state, generation, colors, text, viewport)
-                    FadingWords({ engine.arriving }, state, generation, colors, text, viewport)
+                    FadingWords({ engine.departing }, state, generation, { animating.value }, colors, text, viewport)
+                    FadingWords({ engine.arriving }, state, generation, { animating.value }, colors, text, viewport)
                     Spoken(layout, window(chunk, viewport), onTap)
                 }
             }
@@ -207,10 +208,12 @@ private fun FadingWords(
     group: () -> LabelGroup?,
     state: StageState,
     generation: Int,
+    animating: () -> Boolean,
     colors: GraphiteColors,
     text: StageText,
     viewport: Float
 ) {
+    if (!animating()) return
     val words = remember(generation) { group() } ?: return
     val blurs = ZennyTheme.blur
     Spacer(
@@ -224,7 +227,6 @@ private fun FadingWords(
                 alpha = if (current) words.alpha(state.engine.clock) else 0f
                 val blur = if (current && blurs) words.blur(state.engine.clock) * density else 0f
                 renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
-                compositingStrategy = if (blur > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
             }
             .drawBehind {
                 drawContext.transform.translate(0f, -words.top * density)

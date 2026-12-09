@@ -58,35 +58,60 @@ fun planMoves(
         moves += when {
             was != null -> BlockMove(spec, MoveKind.Travel, was.rect, spec.rect)
             source != null -> BlockMove(spec, MoveKind.Split, source.rect, spec.rect, source)
-            // Its purchases fly in from wherever they were, and this appears over them.
-            spec.members.any { BlockKey.Entry(it) in oldByKey || it in oldGroupOf } -> BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
+            // Its purchases fly in from wherever they were on screen, and this appears once they land.
+            spec.members.any { oldByKey[BlockKey.Entry(it)]?.rect?.onScreen() == true || oldGroupOf[it]?.rect?.onScreen() == true } ->
+                BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
             else -> BlockMove(spec, MoveKind.Grow, spec.rect.middle(), spec.rect)
         }
     }
 
+    // One group to another, such as categories to payment methods: one piece for each pair that shares purchases, as
+    // big as what they share. It leaves as its slice of the old bar and lands as its slice of the new one, so the new
+    // bar is only whole once all its pieces are in; a whole copy would stand in a row both bars share, looking done.
+    val shares = linkedMapOf<Pair<BlockKey, BlockKey>, Share>()
+    for (target in new) {
+        if (target.key in oldByKey) continue
+        target.members.forEachIndexed { index, id ->
+            val entry = BlockKey.Entry(id)
+            val source = oldGroupOf[id] ?: return@forEachIndexed
+            if (newGroupOf[id] !== target || entry in oldByKey || entry in newByKey || source.key in newByKey) return@forEachIndexed
+            shares.getOrPut(source.key to target.key) { Share(source, target, entry) }.weight += target.weightOf(index)
+        }
+    }
+    // Slices of an old bar go in the order of the new bars, and the other way round, so each reads top first.
+    val leftOf = mutableMapOf<BlockKey, Float>()
+    shares.values.forEach { share ->
+        val total = share.source.totalWeight()
+        val start = leftOf[share.source.key] ?: 0f
+        share.from = share.source.slice(start / total, share.weight / total)
+        leftOf[share.source.key] = start + share.weight
+    }
+    val oldOrder = before.withIndex().associate { it.value.key to it.index }
+    val filled = mutableMapOf<BlockKey, Float>()
+    shares.values.sortedBy { oldOrder[it.source.key] }.forEach { share ->
+        val total = share.target.totalWeight()
+        val start = filled[share.target.key] ?: 0f
+        share.to = share.target.slice(start / total, share.weight / total)
+        filled[share.target.key] = start + share.weight
+    }
+    val groupGathers = shares.values.map { share ->
+        val piece = share.source.copy(key = share.entry, rect = share.from, icon = null, label = null, amount = null, members = emptyList(), weights = emptyList())
+        BlockMove(piece, MoveKind.Gather, share.from, share.to, share.target)
+    }
+    val gatheredFrom = shares.values.filter { it.source.rect.onScreen() }.mapTo(mutableSetOf()) { it.source.key }
+
     for (spec in before) {
         if (spec.key in newByKey) continue
         val target = (spec.key as? BlockKey.Entry)?.let { newGroupOf[it.id] }
-        moves += when {
-            target != null -> BlockMove(spec, MoveKind.Gather, spec.rect, target.rect, target)
-            spec.key is BlockKey.Group -> BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
-            else -> BlockMove(spec, MoveKind.Shrink, spec.rect, spec.rect.middle())
+        when {
+            target != null -> moves += BlockMove(spec, MoveKind.Gather, spec.rect, target.rect, target)
+            // A plain group bar whose pieces are already flying out doesn't leave a fading ghost behind.
+            spec.key is BlockKey.Group && spec.label == null && spec.icon == null && spec.key in gatheredFrom -> Unit
+            spec.key is BlockKey.Group -> moves += BlockMove(spec, MoveKind.Fade, spec.rect, spec.rect)
+            else -> moves += BlockMove(spec, MoveKind.Shrink, spec.rect, spec.rect.middle())
         }
     }
-
-    // One group to another, such as categories to days: one piece for each pair that shares a purchase.
-    val pairs = mutableSetOf<Pair<BlockKey, BlockKey>>()
-    for (target in new) {
-        if (target.key in oldByKey) continue
-        for (id in target.members) {
-            val entry = BlockKey.Entry(id)
-            val source = oldGroupOf[id] ?: continue
-            if (newGroupOf[id] !== target || entry in oldByKey || entry in newByKey || source.key in newByKey) continue
-            if (!pairs.add(source.key to target.key)) continue
-            val piece = target.copy(key = entry, icon = null, label = null, amount = null, members = emptyList())
-            moves += BlockMove(piece, MoveKind.Gather, source.rect, target.rect, target)
-        }
-    }
+    moves += groupGathers
 
     // A group on screen can hold a whole month. Its purchases far down the list would cross the screen as big slabs,
     // so only rows that can be seen fly; the others are already in their place, or just gone.
@@ -114,6 +139,26 @@ fun planMoves(
         BlockMove(move.spec, MoveKind.Fade, place, place).takeIf { place.onScreen() }
     }
     return ranked.take(limit) + rest + fading
+}
+
+/** What one old group gives a new one: the piece that carries it, and where it leaves from and lands. */
+private class Share(val source: BlockSpec, val target: BlockSpec, val entry: BlockKey) {
+    var weight = 0f
+    var from = source.rect
+    var to = target.rect
+}
+
+private fun BlockSpec.weightOf(index: Int): Float = weights.getOrNull(index)?.toFloat() ?: 1f
+
+private fun BlockSpec.totalWeight(): Float = members.indices.sumOf { weightOf(it).toDouble() }.toFloat()
+
+/**
+ * The part of a bar from [start] for [part], both shares of the whole, along its length: from the left of a wide bar,
+ * up from the bottom of a tall one. Tiles aren't cut.
+ */
+private fun BlockSpec.slice(start: Float, part: Float): BlockRect {
+    if (look != BlockLook.Solid && look != BlockLook.Rest) return rect
+    return with(rect) { if (w >= h) copy(x = x + w * start, w = w * part) else copy(y = y + h * (1 - start - part), h = h * part) }
 }
 
 /** For each transaction, the group that holds it; one on screen if there is a choice. */

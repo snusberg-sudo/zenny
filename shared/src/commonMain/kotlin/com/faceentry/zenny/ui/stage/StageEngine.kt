@@ -160,10 +160,14 @@ internal class StageEngine {
         // Where a group is right now, which mid-flight isn't where its layout had it.
         val groupsNow = moves.values.mapNotNull { it.group?.key }.associateWith { springs[it] }
         val fillsNow = groupsNow.keys.associateWith { byKey[it]?.fillNow }
+        val gatheringInto = moves.values.mapNotNullTo(mutableSetOf()) { move ->
+            move.group?.key?.takeIf { move.kind == MoveKind.Gather }
+        }
 
         for (spec in new) {
             val move = moves[spec.key]
-            if (move == null) put(spec) else arrive(move, newScroll, groupsNow[move.group?.key], fillsNow[move.group?.key])
+            if (move == null) put(spec)
+            else arrive(move, newScroll, groupsNow[move.group?.key], fillsNow[move.group?.key], spec.key in gatheringInto)
         }
         made.singleOrNull()?.let { move ->
             springs.place(move.spec.key, growFrom!!)
@@ -174,7 +178,23 @@ internal class StageEngine {
         for (move in moves.values) {
             if (move.spec.key !in newKeys) leave(move)
         }
-        byKey.keys.filter { it !in newKeys && it !in moves && byKey[it]?.leaving == null }.forEach(::drop)
+        for (key in byKey.keys.toList()) {
+            if (key in newKeys || key in moves) continue
+            val actor = byKey[key] ?: continue
+            when (actor.leaving) {
+                null -> drop(key)
+                // A piece still gathering toward a superseded scene fades out instead of landing at the old spot.
+                MoveKind.Gather -> {
+                    val current = actor.alpha(clock)
+                    if (current <= 0f) drop(key)
+                    else {
+                        actor.leaving = MoveKind.Fade
+                        fade(actor, from = current, to = 0f, wait = 0f, time = ORPHAN_FADE)
+                    }
+                }
+                else -> Unit
+            }
+        }
         sortActors()
     }
 
@@ -216,7 +236,7 @@ internal class StageEngine {
         springs.remove(key)
     }
 
-    private fun arrive(move: BlockMove, newScroll: Float, groupNow: BlockRect?, groupFill: Color?) {
+    private fun arrive(move: BlockMove, newScroll: Float, groupNow: BlockRect?, groupFill: Color?, receivingGather: Boolean) {
         val spec = move.spec
         var actor = byKey[spec.key]
         if (actor == null) {
@@ -228,15 +248,25 @@ internal class StageEngine {
                     actor.fillFrom = groupFill
                     actor.changedAt = clock
                 }
-                // Its purchases are on their way; it appears as they land.
-                MoveKind.Fade -> fade(actor, from = 0f, to = 1f, wait = 0.12f, time = 0.2f)
+                // Wait for gathering purchases to land before revealing the target block over them.
+                MoveKind.Fade -> if (receivingGather) {
+                    fade(actor, from = 0f, to = 1f, wait = GATHER_WAIT, time = GATHER_FADE)
+                } else {
+                    fade(actor, from = 0f, to = 1f, wait = 0.12f, time = 0.2f)
+                }
                 else -> actor.changedAt = clock
             }
+        } else if (move.kind == MoveKind.Fade && receivingGather) {
+            actor.spec = spec
+            actor.was = null
+            actor.leaving = null
+            springs.place(spec.key, move.to)
+            fade(actor, from = 0f, to = 1f, wait = GATHER_WAIT, time = GATHER_FADE)
         } else {
             if (actor.leaving != null || !actor.spec.looksLike(spec)) change(actor, spec)
             actor.spec = spec
             actor.leaving = null
-            if (actor.alphaTo < 1f) fade(actor, from = actor.alpha(clock), to = 1f, wait = 0f, time = 0.16f)
+            if (actor.alphaTo < 1f || clock < actor.alphaAt) fade(actor, from = actor.alpha(clock), to = 1f, wait = 0f, time = 0.16f)
         }
 
         val tile = spec.look == BlockLook.Tile || spec.look == BlockLook.Outline
@@ -265,11 +295,16 @@ internal class StageEngine {
             MoveKind.Gather -> {
                 val into = group ?: move.spec
                 change(actor, actor.spec.copy(look = into.look, shade = into.shade, icon = null, label = null, amount = null))
+                if (actor.alphaTo < 1f || clock < actor.alphaAt) fade(actor, from = actor.alpha(clock), to = 1f, wait = 0f, time = ORPHAN_FADE)
                 springs.aim(key, move.to, BLOCK_RESPONSE, BLOCK_DAMPING)
                 busyFor(GATHER_TIME)
             }
             MoveKind.Shrink -> springs.aim(key, move.to, response = 0.32f, damping = 1f)
-            else -> fade(actor, from = actor.alpha(clock), to = 0f, wait = 0f, time = 0.16f)
+            else -> {
+                val current = actor.alpha(clock)
+                if (current <= 0f) drop(key)
+                else fade(actor, from = current, to = 0f, wait = 0f, time = 0.16f)
+            }
         }
     }
 
@@ -297,7 +332,7 @@ internal class StageEngine {
     private fun sortActors() {
         actors = byKey.values.sortedBy {
             when {
-                it.leaving == MoveKind.Gather || it.leaving == MoveKind.Shrink -> 0
+                it.leaving == MoveKind.Gather || it.leaving == MoveKind.Shrink || (it.leaving == MoveKind.Fade && it.key is BlockKey.Entry) -> 0
                 it.key is BlockKey.Group -> 1
                 else -> 2
             }
@@ -348,7 +383,8 @@ internal class StageEngine {
     }
 
     private fun isGone(actor: Actor): Boolean = when (actor.leaving) {
-        MoveKind.Gather -> !springs.isMoving(actor.key) || clock - actor.changedAt > GATHER_TIME
+        // Keep the gathering block alive until the target block has finished fading in over it.
+        MoveKind.Gather -> clock - actor.changedAt >= GATHER_TIME
         MoveKind.Fade -> actor.alpha(clock) <= 0f
         else -> !springs.isMoving(actor.key)
     }
@@ -363,7 +399,10 @@ internal class StageEngine {
         const val TILE_SIZE_BOOST = 3.6f
         const val ROW_HEIGHT = 60f
         const val LABEL_REACH = 60f
-        const val GATHER_TIME = 0.45f
+        const val GATHER_WAIT = 0.40f
+        const val GATHER_FADE = 0.06f
+        const val GATHER_TIME = 0.48f
+        const val ORPHAN_FADE = 0.12f
         const val CONTENT_TIME = 0.6f
         const val RESTED = 0.25f
     }

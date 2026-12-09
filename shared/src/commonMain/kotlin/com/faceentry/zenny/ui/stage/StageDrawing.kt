@@ -73,7 +73,8 @@ internal fun DrawScope.drawActors(
     for (actor in engine.actors) {
         val rect = engine.springs[actor.key] ?: continue
         val change = actor.change(engine.clock)
-        val fill = actor.fillFrom.let { if (it == null || change >= 1f) actor.spec.fill(colors) else lerp(it, actor.spec.fill(colors), change) }
+        val fromFill = actor.fillFrom ?: actor.was?.fill(colors)
+        val fill = if (fromFill == null || change >= 1f) actor.spec.fill(colors) else lerp(fromFill, actor.spec.fill(colors), change)
         val outline = blend(actor.outlineFrom, if (actor.spec.look == BlockLook.Outline) 1f else 0f, change)
         actor.fillNow = fill
         actor.outlineNow = outline

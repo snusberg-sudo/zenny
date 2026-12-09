@@ -52,8 +52,29 @@ class PlanMovesTest {
 
         val pieces = plan(listOf(category), listOf(first, second)).filter { it.kind == MoveKind.Gather }
 
-        assertEquals(listOf(groupRect to first.rect, groupRect to second.rect), pieces.map { it.from to it.to })
+        // Each leaves as its half of the category and becomes the whole of its day.
+        val halves = listOf(BlockRect(0f, 0f, 100f, 100f, 14f), BlockRect(100f, 0f, 100f, 100f, 14f))
+        assertEquals(halves.zip(listOf(first.rect, second.rect)), pieces.map { it.from to it.to })
         assertEquals(2, pieces.map { it.spec.key }.toSet().size)
+    }
+
+    @Test
+    fun `pieces between bars are their share of both and together make the new bar`() {
+        fun bar(id: String, y: Float, w: Float, members: Map<String, Long>) =
+            group(id, BlockRect(0f, y, w, 12f, 4f), members.keys.toList()).copy(weights = members.values.toList())
+        // Spent: a 3000 and b 1000 in one category, c 2000 in the other; a and c paid one way, b another.
+        val bigCategory = bar("cat:1", 30f, 300f, mapOf("a" to 3000L, "b" to 1000L))
+        val smallCategory = bar("cat:2", 88f, 150f, mapOf("c" to 2000L))
+        val bigPayment = bar("pay:1", 30f, 300f, mapOf("a" to 3000L, "c" to 2000L))
+        val smallPayment = bar("pay:2", 88f, 60f, mapOf("b" to 1000L))
+
+        val pieces = plan(listOf(bigCategory, smallCategory), listOf(bigPayment, smallPayment))
+            .filter { it.kind == MoveKind.Gather }
+            .associate { (it.spec.key as BlockKey.Entry).id to (it.from to it.to) }
+
+        assertEquals(BlockRect(0f, 30f, 225f, 12f, 4f) to BlockRect(0f, 30f, 180f, 12f, 4f), pieces["a"])
+        assertEquals(BlockRect(225f, 30f, 75f, 12f, 4f) to BlockRect(0f, 88f, 60f, 12f, 4f), pieces["b"])
+        assertEquals(BlockRect(0f, 88f, 150f, 12f, 4f) to BlockRect(180f, 30f, 120f, 12f, 4f), pieces["c"])
     }
 
     @Test
@@ -106,5 +127,31 @@ class PlanMovesTest {
 
         assertEquals(20f, move.from.y)
         assertEquals(100f, move.to.y)
+    }
+
+    @Test
+    fun `a group with only off screen purchases grows instead of fading in place`() {
+        val offScreen = entry("a", y = 900f)
+        val bar = group("cat:1", rect = BlockRect(0f, 30f, 300f, 12f, 4f), members = listOf("a"))
+
+        val move = plan(listOf(offScreen), listOf(bar)).of(bar)
+
+        assertEquals(MoveKind.Grow, move.kind)
+        assertEquals(bar.rect.middle(), move.from)
+    }
+
+    @Test
+    fun `a plain bar gathering into another group leaves no fading ghost`() {
+        val plain = group("cat:6", BlockRect(0f, 263f, 49f, 12f, 4f), listOf("a")).copy(shade = 0.8f)
+        val labeled = group("cat:5", BlockRect(0f, 0f, 140f, 140f, 14f), listOf("b")).copy(label = "Shopping")
+        val target = group("pay:3", BlockRect(0f, 31f, 353f, 12f, 4f), listOf("a", "b")).copy(shade = 0f)
+
+        val moves = plan(listOf(plain, labeled), listOf(target))
+
+        assertTrue(moves.none { it.spec.key == plain.key })
+        assertEquals(MoveKind.Fade, moves.of(labeled).kind)
+        val piece = moves.single { it.spec.key == BlockKey.Entry("a") }
+        assertEquals(MoveKind.Gather, piece.kind)
+        assertEquals(0.8f, piece.spec.shade)
     }
 }

@@ -11,6 +11,9 @@ class StageEngineTest {
     private fun row(id: String, y: Float) =
         BlockSpec(BlockKey.Entry(id), BlockRect(0f, y, 40f, 40f, 12f), BlockLook.Tile, spoken = id)
 
+    private fun bar(id: String, y: Float, w: Float, members: List<String>, shade: Float = 0f) =
+        BlockSpec(BlockKey.Group(id), BlockRect(0f, y, w, 12f, 4f), BlockLook.Solid, shade = shade, spoken = id, members = members)
+
     private fun engine(vararg rows: BlockSpec) = StageEngine().apply { show(rows.toList()) }
 
     private fun StageEngine.show(rows: List<BlockSpec>) = show(StageLayout(rows, emptyList(), 800f), "home", 0f, 0f, 800f, false)
@@ -72,5 +75,139 @@ class StageEngineTest {
         repeat(120) { engine.tick(nanos); nanos += 16_000_000 }
 
         assertEquals(0, engine.actors.size)
+    }
+
+    @Test
+    fun `a bar receiving gathering purchases stays hidden until they land`() {
+        val purchase = row("1", 430f)
+        val bar = BlockSpec(
+            BlockKey.Group("cat:1"),
+            BlockRect(0f, 89f, 240f, 12f, 4f),
+            BlockLook.Solid,
+            spoken = "Groceries",
+            members = listOf("1")
+        )
+        val engine = engine(purchase)
+        engine.show(StageLayout(listOf(bar), emptyList(), 800f), "stats", 0f, 0f, 800f, false)
+
+        var nanos = 1_000_000L
+        engine.tick(nanos)
+        // Mid-flight (~0.24s): the purchase is still flying and the destination bar is still hidden.
+        repeat(15) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertEquals(0f, engine[bar.key]?.alpha(engine.clock))
+        assertNotEquals(null, engine[purchase.key])
+
+        // After landing (~0.50s): the destination bar is fully visible and the gathering purchase is gone.
+        repeat(20) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertEquals(1f, engine[bar.key]?.alpha(engine.clock))
+        assertNull(engine[purchase.key])
+    }
+
+    @Test
+    fun `switching back and forth between stats bar modes keeps destination bars hidden until pieces land`() {
+        val catTop = bar("cat:5", y = 31f, w = 353f, members = listOf("a"), shade = 0f)
+        val catLow = bar("cat:6", y = 263f, w = 49f, members = listOf("b"), shade = 0.8f)
+        val payTop = bar("pay:3", y = 31f, w = 353f, members = listOf("a", "b"), shade = 0f)
+        val categoryLayout = StageLayout(listOf(catTop, catLow), emptyList(), 800f)
+        val paidLayout = StageLayout(listOf(payTop), emptyList(), 800f)
+
+        val engine = StageEngine()
+        engine.show(categoryLayout, "stats:category", 0f, 0f, 800f, false)
+        var nanos = 1_000_000L
+        engine.tick(nanos)
+
+        // Category -> Paid with: leaving plain bars drop immediately and Paid bar waits for gathering pieces.
+        engine.show(paidLayout, "stats:paid", 0f, 0f, 800f, false)
+        assertNull(engine[catLow.key])
+        assertEquals(0f, engine[payTop.key]?.alpha(engine.clock))
+
+        // Switch back to Category mid-flight (~0.10s): destination bar stays hidden while piece flies back.
+        repeat(6) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        engine.show(categoryLayout, "stats:category", 0f, 0f, 800f, false)
+        assertNull(engine[payTop.key])
+        assertEquals(0f, engine[catLow.key]?.alpha(engine.clock))
+
+        // Still hidden at +0.24s while the piece is flying to cat:6.
+        repeat(15) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertEquals(0f, engine[catLow.key]?.alpha(engine.clock))
+        assertNotEquals(null, engine[BlockKey.Entry("b")])
+
+        // Visible once landed (~0.50s), and the flying piece is gone.
+        repeat(20) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertEquals(1f, engine[catLow.key]?.alpha(engine.clock))
+        assertNull(engine[BlockKey.Entry("b")])
+    }
+
+    @Test
+    fun `a bar still fading out stays hidden until gathering pieces land when returning to its mode`() {
+        val cat = bar("cat:1", y = 89f, w = 240f, members = listOf("a")).copy(label = "Groceries")
+        val pay = bar("pay:1", y = 31f, w = 240f, members = listOf("a"))
+        val engine = StageEngine()
+        engine.show(StageLayout(listOf(cat), emptyList(), 800f), "stats:category", 0f, 0f, 800f, false)
+        var nanos = 1_000_000L
+        engine.tick(nanos)
+
+        // Leave Category: labeled group stays in byKey fading out over 0.16s.
+        engine.show(StageLayout(listOf(pay), emptyList(), 800f), "stats:paid", 0f, 0f, 800f, false)
+        repeat(4) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertNotEquals(null, engine[cat.key])
+
+        // Return to Category while cat:1 is still in byKey: it must wait for the gathering piece, not fade up at wait 0.
+        engine.show(StageLayout(listOf(cat), emptyList(), 800f), "stats:category", 0f, 0f, 800f, false)
+        repeat(10) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertEquals(0f, engine[cat.key]?.alpha(engine.clock))
+    }
+
+    @Test
+    fun `orphaned gathering pieces fade out when switching to another mode mid flight`() {
+        val first = row("1", 300f)
+        val second = row("2", 360f)
+        val cat = bar("cat:1", y = 263f, w = 180f, members = listOf("1", "2"))
+        val pay = bar("pay:1", y = 31f, w = 180f, members = listOf("1", "2"))
+
+        val engine = engine(first, second)
+        var nanos = 1_000_000L
+        engine.tick(nanos)
+
+        // Activity -> Stats Category: both rows fly toward cat:1.
+        engine.show(StageLayout(listOf(cat), emptyList(), 800f), "stats:category", 0f, 0f, 800f, false)
+        repeat(6) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+
+        // Switch to Paid with mid-flight: only one representative entry gathers into pay:1; the other fades out quickly.
+        engine.show(StageLayout(listOf(pay), emptyList(), 800f), "stats:paid", 0f, 0f, 800f, false)
+        assertEquals(MoveKind.Gather, engine[first.key]?.leaving)
+        assertEquals(MoveKind.Fade, engine[second.key]?.leaving)
+
+        // After ~0.16s the orphaned piece is gone while the active gathering piece is still flying.
+        repeat(10) {
+            nanos += 16_000_000L
+            engine.tick(nanos)
+        }
+        assertNull(engine[second.key])
+        assertNotEquals(null, engine[first.key])
     }
 }

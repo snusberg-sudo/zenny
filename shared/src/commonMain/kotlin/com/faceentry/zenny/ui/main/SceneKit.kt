@@ -102,6 +102,7 @@ internal class SceneKit(val words: SceneWords, val width: Float) {
                 look = if (chosen == null || day == chosen) BlockLook.Solid else BlockLook.Rest,
                 spoken = words.join(words.day(day), words.yen(group.totalYen)),
                 members = group.entries.map { it.id },
+                weights = group.entries.map { it.amountYen },
                 touch = BlockRect(left, y, column, height + 4f, 0f)
             )
         }

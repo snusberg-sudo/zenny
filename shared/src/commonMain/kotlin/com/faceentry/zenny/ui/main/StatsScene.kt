@@ -58,6 +58,7 @@ private fun SceneKit.bars(ledger: MonthLedger, groups: List<LedgerGroup>): Float
             shade = shade(index, groups.size),
             spoken = words.join(name, amount),
             members = group.entries.map { it.id },
+            weights = group.entries.map { it.amountYen },
             touch = BlockRect(0f, y - 4f, width, BAR_STEP, 0f)
         )
         y += BAR_STEP
