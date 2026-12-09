@@ -49,6 +49,18 @@ class StageEngineTest {
         assertNotEquals(button, engine.springs[BlockKey.Entry("2")])
     }
 
+    @Test
+    fun `a layout shown with reduced motion lands blocks that were mid flight`() {
+        val engine = engine(row("1", 100f))
+        engine.tick(1L)
+        engine.show(listOf(row("1", 400f)))
+        engine.tick(1L + 100_000_000L)
+
+        engine.show(StageLayout(listOf(row("1", 500f)), emptyList(), 800f), "home", 0f, 0f, 800f, true)
+
+        assertEquals(500f, engine.springs[BlockKey.Entry("1")]?.y)
+    }
+
     private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)
 
     @Test

@@ -44,6 +44,7 @@ import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.theme.ZennyTheme
+import com.faceentry.zenny.ui.theme.inkTween
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.receipt_total
@@ -129,7 +130,8 @@ private fun ReadLine(line: Line, order: Int, modifier: Modifier) {
     val colors = ZennyTheme.graphite
     val print = if (colors.paper.luminance() < .5f) colors.paper else colors.ink
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(250, order * 45, LinearEasing)) }
+    val spec = inkTween<Float>(250, LinearEasing, order * 45)
+    LaunchedEffect(Unit) { shown.animateTo(1f, spec) }
     val style = MaterialTheme.typography.bodySmall.copy(fontSize = if (line.big) 15.sp else 12.sp, fontWeight = if (line.big) FontWeight.Bold else FontWeight.Medium)
     Row(
         modifier

@@ -37,7 +37,7 @@ object InkMotion {
     val SheetOut = CubicBezierEasing(.5f, 0f, .8f, .5f)
 }
 
-/** A tween, or a jump when the phone asks for less motion. */
+/** A tween, or a jump when the phone asks for less motion or Animations is off. */
 @Composable
 fun <T> inkTween(millis: Int, easing: Easing, delay: Int = 0): AnimationSpec<T> =
     if (ZennyTheme.reducedMotion) snap() else tween(millis, delay, easing)
