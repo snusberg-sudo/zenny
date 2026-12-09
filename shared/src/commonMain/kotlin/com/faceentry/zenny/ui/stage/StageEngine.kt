@@ -186,11 +186,14 @@ internal class StageEngine {
             move.group?.key?.takeIf { move.kind == MoveKind.Gather }
         }
 
+        splitOut.clear()
         for (spec in new) {
             val move = moves[spec.key]
             if (move == null) put(spec)
             else arrive(move, newScroll, groupsNow[move.group?.key], fillsNow[move.group?.key], spec.key in gatheringInto)
         }
+        // The last purchase out of each group is drawn over the others, all starting where the group was.
+        splitOut.values.forEach { (actor, group) -> actor.was = group }
         made.singleOrNull()?.let { move ->
             springs.place(move.spec.key, growFrom!!)
             springs.aim(move.spec.key, move.to, BLOCK_RESPONSE, BLOCK_DAMPING, sizeBoost = TILE_SIZE_BOOST)
@@ -258,6 +261,9 @@ internal class StageEngine {
         springs.remove(key)
     }
 
+    /** Per group splitting now, the last purchase to come out of it and the group itself. */
+    private val splitOut = mutableMapOf<BlockKey, Pair<Actor, BlockSpec>>()
+
     private fun arrive(move: BlockMove, newScroll: Float, groupNow: BlockRect?, groupFill: Color?, receivingGather: Boolean) {
         val spec = move.spec
         var actor = byKey[spec.key]
@@ -269,8 +275,8 @@ internal class StageEngine {
                 MoveKind.Split -> {
                     actor.fillFrom = groupFill
                     actor.changedAt = clock
-                    // The group itself goes at once; its first purchase carries its words away, fading.
-                    if (spec.key == move.group?.members?.firstOrNull()?.let(BlockKey::Entry)) actor.was = move.group
+                    // The group itself goes at once; one of its purchases carries its words away, fading.
+                    move.group?.let { splitOut[it.key] = actor to it }
                 }
                 // Wait for gathering purchases to land before revealing the target block over them.
                 MoveKind.Fade -> if (receivingGather) {

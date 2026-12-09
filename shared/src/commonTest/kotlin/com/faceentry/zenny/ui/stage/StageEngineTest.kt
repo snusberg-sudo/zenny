@@ -63,15 +63,17 @@ class StageEngineTest {
     }
 
     @Test
-    fun `a group's words leave with the first purchase that comes out of it`() {
-        val group = bar("cat:1", y = 100f, w = 240f, members = listOf("a", "b")).copy(label = "Groceries", rect = BlockRect(0f, 100f, 240f, 120f, 14f))
+    fun `a group's words leave with the purchase drawn on top of it`() {
+        val group = bar("cat:1", y = 100f, w = 240f, members = listOf("a", "b", "c")).copy(label = "Groceries", rect = BlockRect(0f, 100f, 240f, 120f, 14f))
         val engine = StageEngine()
         engine.show(StageLayout(listOf(group), emptyList(), 800f), "home", 0f, 0f, 800f, false)
 
-        engine.show(StageLayout(listOf(row("a", 300f), row("b", 360f)), emptyList(), 800f), "activity", 0f, 0f, 800f, false)
+        engine.show(StageLayout(listOf(row("a", 300f), row("b", 360f), row("c", 420f)), emptyList(), 800f), "activity", 0f, 0f, 800f, false)
 
-        assertEquals("Groceries", engine[BlockKey.Entry("a")]?.was?.label)
-        assertNull(engine[BlockKey.Entry("b")]?.was, "only one carries the words")
+        val carriers = engine.actors.filter { it.was?.label == "Groceries" }
+        assertEquals(1, carriers.size, "only one carries the words")
+        // They all start where the group was: any purchase drawn later would cover the words.
+        assertEquals(engine.actors.last { it.key is BlockKey.Entry }, carriers.single())
     }
 
     @Test
