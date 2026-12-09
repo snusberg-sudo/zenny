@@ -12,14 +12,19 @@ import java.util.Locale
 @Composable
 internal actual fun PlatformLanguage(tag: String?, content: @Composable () -> Unit) {
     val phone = LocalConfiguration.current
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
     val chosen = remember(phone, tag) {
         if (tag == null) phone else Configuration(phone).apply { setLocale(Locale.forLanguageTag(tag)) }
     }
     // Here rather than in an effect: the strings below are read in this same pass. Turning the phone puts its own language back.
     if (tag != null) {
         if (Locale.getDefault().language != tag) Locale.setDefault(Locale.forLanguageTag(tag))
-        useFor(resources, chosen)
+        useFor(context.resources, chosen)
+        // Starting any activity in this process (the receipt scanner's) resets the default locale from the
+        // Application's resources, and tells no one. They must speak the chosen language too.
+        context.applicationContext.resources.let { app ->
+            useFor(app, Configuration(app.configuration).apply { setLocale(chosen.locales[0]) })
+        }
     }
     // One path for both cases: a first choice must not rebuild the screen it was made on.
     CompositionLocalProvider(LocalConfiguration provides chosen, content = content)
