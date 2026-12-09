@@ -6,19 +6,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-actual fun rememberFileSharer(): (name: String, text: String) -> Unit {
+actual fun rememberFileSharer(): suspend (name: String, text: String) -> Unit {
     val context = LocalContext.current
     return remember(context) {
         { name, text ->
             // The folder and the authority are the app's, in its manifest and shared_files.xml.
-            val folder = File(context.cacheDir, "export").apply {
-                deleteRecursively()
-                mkdirs()
+            val file = withContext(Dispatchers.IO) {
+                val folder = File(context.cacheDir, "export").apply {
+                    deleteRecursively()
+                    mkdirs()
+                }
+                File(folder, name).apply { writeText(text) }
             }
-            val file = File(folder, name).apply { writeText(text) }
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/csv")

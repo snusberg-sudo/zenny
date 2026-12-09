@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,10 @@ import com.faceentry.zenny.ui.stage.StageState
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.transaction.AddTransactionRoute
 import com.faceentry.zenny.ui.transaction.TransactionDetailRoute
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -86,7 +91,10 @@ fun MainRoute(stage: StageState, onSignOut: () -> Unit) {
     val ink = ZennyTheme.graphite.ink
 
     val share = rememberFileSharer()
-    val actions = remember(vm, share, onSignOut) {
+    val scope = rememberCoroutineScope()
+    // One export at a time: a second tap mustn't clear the folder the first is writing to.
+    val exporting = remember { arrayOfNulls<Job>(1) }
+    val actions = remember(vm, share, scope, onSignOut) {
         MainActions(
             onTab = vm::showTab,
             onAdd = {
@@ -112,10 +120,14 @@ fun MainRoute(stage: StageState, onSignOut: () -> Unit) {
                                 "csv" -> {
                                     val entries = container.transactionRepository.transactions.value
                                     if (entries.isEmpty()) undo.say(Res.string.settings_csv_none)
-                                    else share(
-                                        "zenny-${Clock.System.todayIn(TimeZone.currentSystemDefault())}.csv",
-                                        transactionsCsv(entries, container.categoryRepository.categories.value, container.paymentMethodRepository.paymentMethods.value)
-                                    )
+                                    else if (exporting[0]?.isActive != true) {
+                                        val categories = container.categoryRepository.categories.value
+                                        val payments = container.paymentMethodRepository.paymentMethods.value
+                                        val name = "zenny-${Clock.System.todayIn(TimeZone.currentSystemDefault())}.csv"
+                                        exporting[0] = scope.launch {
+                                            share(name, withContext(Dispatchers.Default) { transactionsCsv(entries, categories, payments) })
+                                        }
+                                    }
                                 }
                                 "out" -> onSignOut()
                             }

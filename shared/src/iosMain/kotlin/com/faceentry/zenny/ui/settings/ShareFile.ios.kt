@@ -6,6 +6,9 @@ import com.faceentry.zenny.ui.scan.topViewController
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
@@ -18,11 +21,13 @@ import platform.UIKit.popoverPresentationController
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 @Composable
-actual fun rememberFileSharer(): (name: String, text: String) -> Unit = remember {
+actual fun rememberFileSharer(): suspend (name: String, text: String) -> Unit = remember {
     share@{ name, text ->
-        val presenter = topViewController() ?: return@share
         val path = NSTemporaryDirectory() + name
-        NSString.create(string = text).writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
+        withContext(Dispatchers.IO) {
+            NSString.create(string = text).writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
+        }
+        val presenter = topViewController() ?: return@share
         val sheet = UIActivityViewController(listOf(NSURL.fileURLWithPath(path)), null)
         // An iPad shows it as a popover, which needs a place to point at.
         sheet.popoverPresentationController?.let { popover ->
