@@ -103,6 +103,10 @@
     <string name="main_by_day">日別の支出</string>
     <string name="main_edit_home">ホームを編集</string>
     <string name="main_edit_home_sub">表示する内容を選ぶ</string>
+    <string name="settings_animations">アニメーション</string>
+    <string name="settings_animations_sub">ブロックの動きと文字のフェード</string>
+    <string name="settings_on">オン</string>
+    <string name="settings_off">オフ</string>
     <string name="main_all_paid">すべて支払い済み</string>
     <string name="main_still_to_come">支払い予定</string>
     <string name="main_left_to_come">支払い予定 %1$s</string>

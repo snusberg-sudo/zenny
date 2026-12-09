@@ -93,7 +93,8 @@ obeys (chosen). (b) A separate "no animation" mode: rejected, it would mean a se
 
 ### Animations switch
 
-- Settings, under Theme: **Animations**, an `InkSwitch`, on by default. 日本語: アニメーション.
+- Settings, a row after Edit Home: **Animations**, with On / Off on the right; a tap flips it. On by default. 日本語: アニメーション.
+  The head above the tabs has no room for a third control without moving the stage.
 - Kept on the phone in `SettingsRepository` / `PreferencesStore`, like the theme.
 - Off sets the same flag as the phone asking for less motion: `ZennyTheme.reducedMotion` becomes
   `phone asks for less || switch is off`. Everything jumps to its place, with no blur.

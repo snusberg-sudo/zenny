@@ -117,6 +117,7 @@ fun MainRoute(stage: StageState, onSignOut: () -> Unit) {
                                 "pays" -> overlays.push(Overlay.Payments)
                                 "bills" -> overlays.push(Overlay.Bills)
                                 "home" -> overlays.push(Overlay.EditHome)
+                                "motion" -> vm.setAnimations(!vm.state.value.animations)
                                 "csv" -> {
                                     val entries = container.transactionRepository.transactions.value
                                     if (entries.isEmpty()) undo.say(Res.string.settings_csv_none)

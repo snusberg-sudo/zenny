@@ -3,8 +3,8 @@ package com.faceentry.zenny.ui.main
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.StageLayout
 
-/** [id] becomes the block `set:id`. */
-data class SettingsRow(val id: String, val icon: String, val title: String, val sub: String)
+/** [id] becomes the block `set:id`; [value], if any, reads on the right, where a total would. */
+data class SettingsRow(val id: String, val icon: String, val title: String, val sub: String, val value: String? = null)
 
 /** Every purchase gathers into Categories and every bill into Bills, and they come out again on the other tabs. */
 fun settingsScene(rows: List<SettingsRow>, ledger: MonthLedger, words: SceneWords, width: Float): StageLayout {
@@ -20,7 +20,7 @@ fun settingsScene(rows: List<SettingsRow>, ledger: MonthLedger, words: SceneWord
             "bills" -> ledger.bills?.entries.orEmpty()
             else -> emptyList()
         }
-        kit.row(BlockKey.Group("set:${row.id}"), y, row.icon, row.title, row.sub, amount = null, members = members.map { it.id })
+        kit.row(BlockKey.Group("set:${row.id}"), y, row.icon, row.title, row.sub, amount = row.value, members = members.map { it.id })
         y += ROW
     }
     return kit.build(y + 10f)

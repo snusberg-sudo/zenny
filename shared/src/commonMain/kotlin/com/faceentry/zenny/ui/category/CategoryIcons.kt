@@ -4,6 +4,7 @@ import com.faceentry.zenny.data.domain.TransactionType
 import org.jetbrains.compose.resources.DrawableResource
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.ic_line_bolt
+import zenny.shared.generated.resources.ic_line_motion
 import zenny.shared.generated.resources.ic_line_pays
 import zenny.shared.generated.resources.ic_line_out
 import zenny.shared.generated.resources.ic_line_csv
@@ -56,6 +57,7 @@ private val otherIcons: Map<String, DrawableResource> = mapOf(
     "ticket" to Res.drawable.ic_line_ticket,
     "home" to Res.drawable.ic_line_home,
     "tune" to Res.drawable.ic_line_tune,
+    "motion" to Res.drawable.ic_line_motion,
     "cats" to Res.drawable.ic_line_cats,
     "pays" to Res.drawable.ic_line_pays,
     "csv" to Res.drawable.ic_line_csv,

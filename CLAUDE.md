@@ -158,7 +158,7 @@ springs, `StageDrawing` draws. It reads positions while drawing, never while com
 recomposes. The engine has no Compose state of its own and is tested directly. Rows off screen don't exist.
 
 **Motion rules.** Blocks travel; words never do, they blur and fade in place (`Swap`, `focusIn`). A tap works at once, also
-mid-animation. Durations go through `inkTween`, which jumps when the phone asks for less motion. `canBlur()` is false where
+mid-animation. Durations go through `inkTween`, which jumps when the phone asks for less motion or Animations is off in Settings. `canBlur()` is false where
 blur is slow. To look closely, run `adb shell settings put global animator_duration_scale 8` (0 is reduced motion), then set it back to `1`.
 
 **Undo** (`UndoCenter`). Adding, deleting and marking a bill as paid show a message with Undo for 5 seconds, and nothing asks

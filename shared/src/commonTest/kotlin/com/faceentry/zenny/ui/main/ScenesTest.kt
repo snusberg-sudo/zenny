@@ -186,14 +186,21 @@ class ScenesTest {
     @Test
     fun `settings rows are 60 dp tiles`() {
         val row = { id: String -> SettingsRow(id, "sell", id.uppercase(), "sub") }
-        val ids = listOf("cats", "pays", "bills", "home", "csv", "out")
+        val ids = listOf("cats", "pays", "bills", "home", "motion", "csv", "out")
 
         val layout = settingsScene(ids.map(row), ledger(month), words, width)
 
         assertEquals(ids.map { BlockKey.Group("set:$it") }, layout.blocks.map { it.key })
         assertTrue(layout.blocks.all { it.look == BlockLook.Tile && it.rect.w == 40f && it.rowWidth == width })
         val tops = layout.blocks.map { it.rect.y }
-        assertEquals(listOf(60f, 60f, 60f, 84f, 60f), tops.zipWithNext { a, b -> b - a }, "a line before the last two")
+        assertEquals(listOf(60f, 60f, 60f, 60f, 84f, 60f), tops.zipWithNext { a, b -> b - a }, "a line before the last two")
         assertEquals(month.filter { !it.isIncome && it.recurringId == null }.map { it.id }.toSet(), layout.group("set:cats").members.toSet(), "purchases gather here")
+    }
+
+    @Test
+    fun `a settings row can show its value on the right`() {
+        val layout = settingsScene(listOf(SettingsRow("motion", "motion", "Animations", "sub", value = "On")), ledger(month), words, width)
+
+        assertEquals("On", layout.labels.single { it.rides == BlockKey.Group("set:motion") }.amount)
     }
 }

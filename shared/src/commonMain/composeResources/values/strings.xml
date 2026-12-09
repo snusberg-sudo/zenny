@@ -102,6 +102,10 @@
     <string name="main_by_day">Spending by day</string>
     <string name="main_edit_home">Edit Home</string>
     <string name="main_edit_home_sub">Choose what you see</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_sub">Blocks that move, words that fade</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
     <string name="main_all_paid">All paid</string>
     <string name="main_still_to_come">Still to come</string>
     <string name="main_left_to_come">%1$s still to come</string>

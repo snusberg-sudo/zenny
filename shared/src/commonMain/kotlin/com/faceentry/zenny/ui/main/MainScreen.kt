@@ -100,7 +100,11 @@ import zenny.shared.generated.resources.settings_auto
 import zenny.shared.generated.resources.settings_bills
 import zenny.shared.generated.resources.settings_categories
 import zenny.shared.generated.resources.settings_csv
+import zenny.shared.generated.resources.settings_animations
+import zenny.shared.generated.resources.settings_animations_sub
 import zenny.shared.generated.resources.settings_csv_sub
+import zenny.shared.generated.resources.settings_off
+import zenny.shared.generated.resources.settings_on
 import zenny.shared.generated.resources.settings_dark
 import zenny.shared.generated.resources.settings_language
 import zenny.shared.generated.resources.settings_light
@@ -396,6 +400,10 @@ private fun settingsRows(state: MainUiState): List<SettingsRow> {
         SettingsRow("pays", "pays", stringResource(Res.string.settings_payments), state.payments.map { it.name }.together()),
         SettingsRow("bills", BILLS_ICON, stringResource(Res.string.settings_bills), stringResource(Res.string.settings_per_month, yen(state.billsPerMonth))),
         SettingsRow("home", "tune", stringResource(Res.string.main_edit_home), stringResource(Res.string.main_edit_home_sub)),
+        SettingsRow(
+            "motion", "motion", stringResource(Res.string.settings_animations), stringResource(Res.string.settings_animations_sub),
+            stringResource(if (state.animations) Res.string.settings_on else Res.string.settings_off)
+        ),
         SettingsRow("csv", "csv", stringResource(Res.string.settings_csv), stringResource(Res.string.settings_csv_sub)),
         SettingsRow("out", "out", stringResource(Res.string.settings_sign_out), state.email.orEmpty())
     )

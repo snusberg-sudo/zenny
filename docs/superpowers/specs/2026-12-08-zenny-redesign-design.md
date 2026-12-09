@@ -71,7 +71,7 @@ Claude picked 1, because the moving blocks are what the owner liked. It is also 
 - Totals roll digit by digit.
 - A tap always works at once, even mid-animation.
 - Bottom bar icons move once when chosen: the house hops and its door appears, lines write in, bars grow, sliders swap. The + turns into a × while its sheet is open.
-- If the phone asks for less motion (Android animator scale 0, iOS Reduce Motion), everything jumps to its place with no movement or blur.
+- If the phone asks for less motion (Android animator scale 0, iOS Reduce Motion), or Settings' Animations is off, everything jumps to its place with no movement or blur.
 
 ### The block stage
 
