@@ -30,7 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -129,7 +129,7 @@ fun AddSheet(
         // Receipts are expenses; income has nothing to scan.
         if (!state.isIncome && !state.isEditing) {
             val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            Row(Modifier.onGloballyPositioned { place[0] = it }.height(44.dp).quietClick { place[0]?.let(actions.onScan) }.padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Row(Modifier.onPlaced { place[0] = it }.height(44.dp).quietClick { place[0]?.let(actions.onScan) }.padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(painterResource(Res.drawable.ic_line_scan), null, Modifier.size(20.dp), colors.ink)
                 Text(stringResource(Res.string.main_scan), color = colors.ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
@@ -159,7 +159,7 @@ fun AddSheet(
         }
     }
 
-    SaveButton(state, actions.onSave, Modifier.padding(horizontal = 20.dp).onGloballyPositioned(actions.onButtonPlaced))
+    SaveButton(state, actions.onSave, Modifier.padding(horizontal = 20.dp).onPlaced(actions.onButtonPlaced))
 }
 
 /** Says what is wrong above itself. */

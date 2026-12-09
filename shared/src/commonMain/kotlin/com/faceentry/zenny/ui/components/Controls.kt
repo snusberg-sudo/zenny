@@ -66,6 +66,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import com.faceentry.zenny.ui.theme.InkMotion
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.inkTween
@@ -151,7 +153,8 @@ fun <T> ChipRow(
                 Modifier
                     .height(44.dp)
                     .then(if (chosen) Modifier.onGloballyPositioned { pick = it.positionInParent().x.toInt() to it.size.width } else Modifier)
-                    .background(back, RoundedCornerShape(12.dp))
+                    // Drawn, not composed: the colour animates, and only the drawing needs to follow it.
+                    .drawBehind { drawRoundRect(back, cornerRadius = CornerRadius(12.dp.toPx())) }
                     .selectable(
                         selected = chosen,
                         interactionSource = remember { MutableInteractionSource() },
