@@ -31,10 +31,11 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      # Shared tests run on the JVM (commonTest + androidHostTest). The release build runs R8 and
-      # resource shrinking, so a broken keep rule fails here rather than on a user's phone.
+      # Shared tests run on the JVM (commonTest + androidHostTest). The release bundle runs R8 and
+      # resource shrinking, so a broken keep rule fails here rather than on a user's phone. Lint covers
+      # androidApp (manifest, resources); AGP's KMP library plugin doesn't lint :shared's sources.
       - name: Test and build
-        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleRelease --stacktrace
+        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:bundleRelease :androidApp:lintRelease --stacktrace
 
       # ui-tooling is debug-only: in release it ships an exported PreviewActivity.
       - name: Release carries no Compose debug tooling
@@ -51,6 +52,7 @@ jobs:
           path: |
             **/build/reports/tests/
             **/build/test-results/
+            **/build/reports/lint-results-*.html
 
   ios:
     name: iOS (tests, framework and Xcode build)
