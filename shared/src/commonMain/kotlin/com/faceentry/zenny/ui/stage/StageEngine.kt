@@ -30,8 +30,17 @@ internal class Actor(val key: BlockKey, var spec: BlockSpec) {
     /** 0 to 1 while one look turns into the next. */
     fun change(clock: Float): Float = ((clock - changedAt) / LOOK_TIME).coerceIn(0f, 1f)
 
+    /** How much of [was]'s icon or words still shows: they fade as slowly as any other words. */
+    fun oldContents(clock: Float): Float =
+        if (was == null || changedAt < 0f) 0f else (1f - (clock - changedAt) / WORDS_OUT).coerceIn(0f, 1f)
+
+    /** How much of its own icon or words shows: they come once the block is nearly there. */
+    fun newContents(clock: Float): Float =
+        if (changedAt < 0f) 1f else ((clock - changedAt - 0.16f) / 0.3f).coerceIn(0f, 1f)
+
     companion object {
         const val LOOK_TIME = 0.35f
+        const val WORDS_OUT = 0.18f
     }
 }
 
@@ -247,6 +256,8 @@ internal class StageEngine {
                 MoveKind.Split -> {
                     actor.fillFrom = groupFill
                     actor.changedAt = clock
+                    // The group itself goes at once; its first purchase carries its words away, fading.
+                    if (spec.key == move.group?.members?.firstOrNull()?.let(BlockKey::Entry)) actor.was = move.group
                 }
                 // Wait for gathering purchases to land before revealing the target block over them.
                 MoveKind.Fade -> if (receivingGather) {

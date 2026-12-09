@@ -99,11 +99,10 @@ internal fun DrawScope.drawActors(
             )
         }
 
-        // Old contents go in a tenth of a second; new ones come once the block is nearly there.
-        val since = engine.clock - actor.changedAt
         val was = actor.was
-        if (was != null && since < 0.1f) drawContents(was, rect, topLeft, size, colors, text, icons, alpha * (1 - since / 0.1f))
-        val arrived = if (actor.changedAt < 0f) 1f else ((since - 0.16f) / 0.3f).coerceIn(0f, 1f)
+        val leaving = actor.oldContents(engine.clock)
+        if (was != null && leaving > 0f) drawContents(was, rect, topLeft, size, colors, text, icons, alpha * leaving)
+        val arrived = actor.newContents(engine.clock)
         if (arrived > 0f) drawContents(actor.spec, rect, topLeft, size, colors, text, icons, alpha * arrived)
     }
 }

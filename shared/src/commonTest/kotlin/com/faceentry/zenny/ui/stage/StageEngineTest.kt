@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class StageEngineTest {
     private val button = BlockRect(0f, 600f, 350f, 54f, 16f)
@@ -59,6 +60,31 @@ class StageEngineTest {
         engine.show(StageLayout(listOf(row("1", 500f)), emptyList(), 800f), "home", 0f, 0f, 800f, true)
 
         assertEquals(500f, engine.springs[BlockKey.Entry("1")]?.y)
+    }
+
+    @Test
+    fun `a group's words leave with the first purchase that comes out of it`() {
+        val group = bar("cat:1", y = 100f, w = 240f, members = listOf("a", "b")).copy(label = "Groceries", rect = BlockRect(0f, 100f, 240f, 120f, 14f))
+        val engine = StageEngine()
+        engine.show(StageLayout(listOf(group), emptyList(), 800f), "home", 0f, 0f, 800f, false)
+
+        engine.show(StageLayout(listOf(row("a", 300f), row("b", 360f)), emptyList(), 800f), "activity", 0f, 0f, 800f, false)
+
+        assertEquals("Groceries", engine[BlockKey.Entry("a")]?.was?.label)
+        assertNull(engine[BlockKey.Entry("b")]?.was, "only one carries the words")
+    }
+
+    @Test
+    fun `old words fade out as slowly as other words`() {
+        val engine = engine(row("1", 100f))
+        var nanos = 1L
+        engine.tick(nanos)
+        engine.show(listOf(row("1", 100f).copy(look = BlockLook.Solid, label = "Groceries")))
+        // Frame by frame: the engine caps a single long frame.
+        repeat(8) { nanos += 16_000_000L; engine.tick(nanos) }
+
+        val actor = engine[BlockKey.Entry("1")]!!
+        assertTrue(actor.oldContents(engine.clock) in 0.2f..0.5f, "about a third left at 0.128 s")
     }
 
     private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)
