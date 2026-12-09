@@ -1,8 +1,11 @@
 package com.faceentry.zenny.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,16 +46,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.faceentry.zenny.ui.theme.InkMotion
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.inkTween
@@ -120,7 +126,22 @@ fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
     }
 }
 
-/** A row of options that scrolls sideways. Give it the full screen width: [edge] keeps it in line with the rest. */
+/**
+ * Where a [ChipRow]'s ink is going, and where it was last drawn. [from] and [to] are state so that setting them
+ * redraws the row; only the drawing reads them, so nothing recomposes. [drawn] is written while drawing: plain.
+ */
+private class Ink {
+    var from by mutableStateOf<Span?>(null)
+    var to by mutableStateOf<Span?>(null)
+    var drawn: Span? = null
+    /** The options of the last pick: new ones (Purchase to Income) make the ink jump rather than stretch. */
+    var options: List<*>? = null
+}
+
+/**
+ * A row of options that scrolls sideways. Give it the full screen width: [edge] keeps it in line with the rest.
+ * The ink under the pick stretches over to a new one ([inkAt]).
+ */
 @Composable
 fun <T> ChipRow(
     options: List<Pair<T, String>>,
@@ -130,31 +151,76 @@ fun <T> ChipRow(
     edge: PaddingValues = PaddingValues(horizontal = 20.dp)
 ) {
     val colors = ZennyTheme.graphite
+    val still = ZennyTheme.reducedMotion
     val scroll = rememberScrollState()
     val side = with(LocalDensity.current) { edge.calculateStartPadding(LocalLayoutDirection.current).roundToPx() }
-    // Where the pick sits, so a pick made elsewhere is brought into view.
-    var pick by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    LaunchedEffect(selected, options, pick != null) {
-        val (x, width) = pick ?: return@LaunchedEffect
+    // Where each chip sits, in px inside the padding.
+    val spans = remember { mutableStateMapOf<T, Span>() }
+    val target = selected?.let { spans[it] }
+    val ink = remember { Ink() }
+    val progress = remember { Animatable(1f) }
+    // Read while composing the pick, before the effect below records it: will the ink travel, or jump?
+    val stretching = !still && ink.drawn != null && ink.options == options
+
+    LaunchedEffect(target) {
+        val to = target
+        if (to == null) {
+            ink.from = null
+            ink.to = null
+            ink.drawn = null
+            return@LaunchedEffect
+        }
+        val jump = still || ink.drawn == null || ink.options != options
+        ink.options = options
+        ink.to = to
+        if (jump) {
+            ink.from = to
+            progress.snapTo(1f)
+        } else {
+            ink.from = ink.drawn
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(INK_MILLIS, easing = LinearEasing))
+        }
+    }
+    // A pick made elsewhere is brought into view.
+    LaunchedEffect(target) {
+        val (left, right) = target ?: return@LaunchedEffect
+        val x = left.toInt()
+        val width = (right - left).toInt()
         // Measured inside the padding, so x is also where the chip starts once [side] has scrolled away.
         if (x < scroll.value || x + width + 2 * side > scroll.value + scroll.viewportSize) {
-            scroll.animateScrollTo((x + side - (scroll.viewportSize - width) / 2).coerceAtLeast(0))
+            val to = (x + side - (scroll.viewportSize - width) / 2).coerceAtLeast(0)
+            if (still) scroll.scrollTo(to) else scroll.animateScrollTo(to)
         }
     }
     Row(
-        modifier.fillMaxWidth().horizontalScroll(scroll).padding(edge).selectableGroup(),
+        modifier
+            .fillMaxWidth()
+            .horizontalScroll(scroll)
+            .padding(edge)
+            .selectableGroup()
+            // Drawn, not composed: the ink moves every frame, and only the drawing needs to follow it.
+            .drawBehind {
+                val from = ink.from
+                val to = ink.to
+                if (selected == null || from == null || to == null) return@drawBehind
+                val now = inkAt(from, to, progress.value)
+                ink.drawn = now
+                drawRoundRect(colors.ink, Offset(now.left, 0f), Size(now.right - now.left, size.height), CornerRadius(12.dp.toPx()))
+            },
         Arrangement.spacedBy(6.dp)
     ) {
         options.forEach { (value, label) ->
             val chosen = value == selected
-            val back by animateColorAsState(if (chosen) colors.ink else colors.ink.copy(alpha = 0f), inkTween(200, LinearOutSlowInEasing))
-            val front by animateColorAsState(if (chosen) colors.paper else colors.soft, inkTween(200, LinearOutSlowInEasing))
+            // A new pick's words turn light once the ink has reached them, never on bare paper.
+            val front by animateColorAsState(
+                if (chosen) colors.paper else colors.soft,
+                inkTween(200, LinearOutSlowInEasing, delay = if (chosen && stretching) INK_WORDS_WAIT else 0)
+            )
             Box(
                 Modifier
                     .height(44.dp)
-                    .then(if (chosen) Modifier.onGloballyPositioned { pick = it.positionInParent().x.toInt() to it.size.width } else Modifier)
-                    // Drawn, not composed: the colour animates, and only the drawing needs to follow it.
-                    .drawBehind { drawRoundRect(back, cornerRadius = CornerRadius(12.dp.toPx())) }
+                    .onPlaced { spans[value] = Span(it.positionInParent().x, it.positionInParent().x + it.size.width) }
                     .selectable(
                         selected = chosen,
                         interactionSource = remember { MutableInteractionSource() },
@@ -170,6 +236,9 @@ fun <T> ChipRow(
         }
     }
 }
+
+/** About when a stretching ink covers most of its new chip. */
+private const val INK_WORDS_WAIT = INK_MILLIS * 2 / 5
 
 /** The one thing a screen is for. */
 @Composable
