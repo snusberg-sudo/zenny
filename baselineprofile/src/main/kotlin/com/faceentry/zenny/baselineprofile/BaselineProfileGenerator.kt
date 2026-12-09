@@ -4,6 +4,7 @@ import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -43,14 +44,20 @@ private fun MacrobenchmarkScope.signInIfAsked() {
     val form = By.desc("Email")
     val deadline = System.currentTimeMillis() + 15_000
     while (!device.hasObject(tabs) && !device.hasObject(form) && System.currentTimeMillis() < deadline) Thread.sleep(200)
-    device.findObject(form)?.let { email ->
-        // Typed like a person: setText doesn't reach the Compose field's editable node.
-        email.click()
-        device.executeShellCommand("input text me@example.com")
-        device.findObject(By.desc("Password")).click()
-        device.executeShellCommand("input text password")
+    device.findObject(form)?.let {
+        // Typed like a person: setText doesn't reach the Compose field's editable node. Keys sent before the field has
+        // focus are lost, and the password needs 8 characters, so it waits and leaves room to spare.
+        typeInto(form, "me@example.com")
+        typeInto(By.desc("Password"), "samplepassword")
         device.executeShellCommand("input keyevent KEYCODE_ESCAPE") // the keyboard would cover Sign in
         device.wait(Until.findObject(By.text("Sign in")), 2_000).click()
     }
     check(device.wait(Until.hasObject(tabs), 15_000)) { "The tabs never appeared" }
+}
+
+private fun MacrobenchmarkScope.typeInto(field: BySelector, text: String) {
+    device.findObject(field).click()
+    device.wait(Until.hasObject(By.copy(field).focused(true)), 2_000)
+    Thread.sleep(300) // the keyboard connects a moment after focus
+    device.executeShellCommand("input text $text")
 }
