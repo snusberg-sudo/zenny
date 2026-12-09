@@ -33,7 +33,7 @@ object InkMotion {
     val Roll = CubicBezierEasing(.3f, .9f, .25f, 1f)
 
     /** Sheets coming up, and going down again. */
-    val SheetIn = CubicBezierEasing(.2f, 1f, .3f, 1f)
+    val SheetIn = CubicBezierEasing(.4f, .8f, .2f, 1f)
     val SheetOut = CubicBezierEasing(.5f, 0f, .8f, .5f)
 }
 

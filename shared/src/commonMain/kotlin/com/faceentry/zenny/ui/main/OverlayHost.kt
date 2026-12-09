@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -239,7 +240,11 @@ private fun SheetLayer(isOpen: Boolean, onClose: () -> Unit, onGone: () -> Unit,
     LaunchedEffect(isOpen) {
         opened = true
         if (still) up.snapTo(if (isOpen) 1f else 0f)
-        else up.animateTo(if (isOpen) 1f else 0f, if (isOpen) tween(520, easing = InkMotion.SheetIn) else tween(340, easing = InkMotion.SheetOut))
+        else {
+            // The sheet's first frames go on composing it; start the clock once it can move.
+            if (isOpen && up.value < 1f) repeat(2) { withFrameNanos { } }
+            up.animateTo(if (isOpen) 1f else 0f, if (isOpen) tween(460, easing = InkMotion.SheetIn) else tween(340, easing = InkMotion.SheetOut))
+        }
         if (!isOpen) onGone()
     }
     Box(Modifier.fillMaxSize()) {
