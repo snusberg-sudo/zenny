@@ -70,6 +70,10 @@ fun LocalDate.shortMonthName(style: DateStyle): String =
 fun LocalDate.monthYear(style: DateStyle): String =
     format(if (style == DateStyle.Japanese) JapaneseMonthYear else EnglishMonthYear)
 
+/** "2026" / "2026年". */
+fun yearLabel(year: Int, style: DateStyle): String =
+    if (style == DateStyle.Japanese) "${year}年" else year.toString()
+
 // The redesign puts the day first in English: "4 Sep". Japanese dates don't change.
 
 private val EnglishDayMonth = LocalDate.Format { day(padding = Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }

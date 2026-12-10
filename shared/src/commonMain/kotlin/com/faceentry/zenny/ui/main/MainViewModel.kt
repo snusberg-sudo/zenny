@@ -60,6 +60,8 @@ data class MainUiState(
     val searching: Boolean = false,
     val statsMode: StatsMode = StatsMode.Category,
     val statsDay: LocalDate? = null,
+    /** Earliest month with an entry (or this month when none exist yet); inclusive lower bound of month navigation. */
+    val firstMonth: LocalDate = ledger.month,
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     /** False when nothing has been logged at all. */
@@ -187,6 +189,8 @@ class MainViewModel(
         val query = search.text.toString()
         val ledger = monthLedger(all, categoryList, paymentList, rules, month, day)
 
+        val first = firstMonth()
+        val current = day.monthStart()
         next.copy(
             ledger = ledger,
             categories = categoryList,
@@ -201,8 +205,9 @@ class MainViewModel(
             email = settings.accountEmail.value,
             animations = settings.animations.value,
             searching = query.isNotBlank(),
-            canGoBack = month > firstMonth(),
-            canGoForward = month < day.monthStart(),
+            firstMonth = first,
+            canGoBack = month > first,
+            canGoForward = month < current,
             hasEntries = all.isNotEmpty()
         )
     }

@@ -119,6 +119,10 @@
     <string name="main_yesterday">Yesterday</string>
     <string name="main_previous_month">Previous month</string>
     <string name="main_next_month">Next month</string>
+    <string name="main_choose_month">Choose month</string>
+    <string name="main_previous_year">Previous year</string>
+    <string name="main_next_year">Next year</string>
+    <string name="main_this_month">This month</string>
     <string name="main_mode_category">Category</string>
     <string name="main_mode_day">Day</string>
     <string name="main_mode_paid">Paid with</string>

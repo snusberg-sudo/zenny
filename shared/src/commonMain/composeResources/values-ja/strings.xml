@@ -120,6 +120,10 @@
     <string name="main_yesterday">昨日</string>
     <string name="main_previous_month">前の月</string>
     <string name="main_next_month">次の月</string>
+    <string name="main_choose_month">月を選ぶ</string>
+    <string name="main_previous_year">前の年</string>
+    <string name="main_next_year">次の年</string>
+    <string name="main_this_month">今月</string>
     <string name="main_mode_category">カテゴリ</string>
     <string name="main_mode_day">日別</string>
     <string name="main_mode_paid">支払い方法</string>

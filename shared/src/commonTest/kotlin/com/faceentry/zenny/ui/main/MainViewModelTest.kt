@@ -110,6 +110,7 @@ class MainViewModelTest : MainDispatcherTest() {
         val now = vm.loaded()
         assertFalse(now.canGoForward)
         assertTrue(now.canGoBack)
+        assertEquals(LocalDate(2026, 10, 1), now.firstMonth)
 
         vm.showMonth(nov(1))
         assertTrue(vm.state.value.canGoForward)
@@ -121,6 +122,11 @@ class MainViewModelTest : MainDispatcherTest() {
         assertEquals(LocalDate(2026, 10, 1), vm.state.value.ledger.month)
         vm.showMonth(LocalDate(2027, 1, 1))
         assertEquals(LocalDate(2026, 10, 1), vm.state.value.ledger.month)
+
+        val empty = viewModel(expenses = listJson()).loaded()
+        assertEquals(dec(1), empty.firstMonth)
+        assertFalse(empty.canGoBack)
+        assertFalse(empty.canGoForward)
     }
 
     @Test

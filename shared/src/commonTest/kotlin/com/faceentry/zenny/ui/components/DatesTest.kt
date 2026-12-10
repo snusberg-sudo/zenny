@@ -15,6 +15,7 @@ class DatesTest {
         assertEquals("September", date.monthName(DateStyle.English))
         assertEquals("Sep", date.shortMonthName(DateStyle.English))
         assertEquals("September 2026", date.monthYear(DateStyle.English))
+        assertEquals("2026", yearLabel(2026, DateStyle.English))
     }
 
     @Test
@@ -24,6 +25,7 @@ class DatesTest {
         assertEquals("9月", date.monthName(DateStyle.Japanese))
         assertEquals("9月", date.shortMonthName(DateStyle.Japanese))
         assertEquals("2026年9月", date.monthYear(DateStyle.Japanese))
+        assertEquals("2026年", yearLabel(2026, DateStyle.Japanese))
     }
 
     @Test

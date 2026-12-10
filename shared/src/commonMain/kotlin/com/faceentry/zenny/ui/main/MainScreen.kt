@@ -41,10 +41,13 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,6 +88,7 @@ import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockStage
 import com.faceentry.zenny.ui.stage.STAGE_EDGE
 import com.faceentry.zenny.ui.stage.StageState
+import com.faceentry.zenny.ui.stats.monthStart
 import com.faceentry.zenny.ui.stats.nextMonth
 import com.faceentry.zenny.ui.stats.previousMonth
 import com.faceentry.zenny.ui.theme.ZennyTheme
@@ -121,6 +125,7 @@ import zenny.shared.generated.resources.ic_line_forward
 import zenny.shared.generated.resources.ic_line_search
 import zenny.shared.generated.resources.main_ask_salary
 import zenny.shared.generated.resources.main_bills
+import zenny.shared.generated.resources.main_choose_month
 import zenny.shared.generated.resources.main_everyday
 import zenny.shared.generated.resources.main_filter_all
 import zenny.shared.generated.resources.main_filter_income
@@ -181,6 +186,7 @@ fun MainScreen(
     val density = remember(phone) { Density(phone.density, phone.fontScale.coerceAtMost(MAX_FONT_SCALE)) }
     // Everything around the blocks comes and goes with them at sign-in and sign-out.
     val around by animateFloatAsState(if (stage.closed) 0f else 1f, inkTween(300, FastOutSlowInEasing))
+    var pickingMonth by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalDensity provides density) {
         Column(
             Modifier
@@ -188,7 +194,7 @@ fun MainScreen(
                 .background(ZennyTheme.graphite.paper)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         ) {
-            Box(Modifier.focusIn { around }) { MonthBar(state, actions) }
+            Box(Modifier.focusIn { around }) { MonthBar(state, actions) { pickingMonth = true } }
             Swap(state.tab, Modifier.focusIn { around }.fillMaxWidth().height((HEAD + HEAD_TEXT * (density.fontScale - 1f).coerceAtLeast(0f)).dp), Alignment.TopStart, 8f) { tab ->
                 when (tab) {
                     MainTab.Home -> HomeHead(state, actions)
@@ -208,11 +214,23 @@ fun MainScreen(
             }
             Box(Modifier.focusIn { around }) { BottomBar(state.tab, adding, actions.onTab, actions.onAdd) }
         }
+        if (pickingMonth && state.tab != MainTab.Settings) {
+            MonthPickerDialog(
+                selected = state.ledger.month,
+                firstMonth = state.firstMonth,
+                currentMonth = state.ledger.today.monthStart(),
+                onPick = { picked ->
+                    pickingMonth = false
+                    actions.onMonth(picked)
+                },
+                onDismiss = { pickingMonth = false }
+            )
+        }
     }
 }
 
 @Composable
-private fun MonthBar(state: MainUiState, actions: MainActions) = Row(
+private fun MonthBar(state: MainUiState, actions: MainActions, onPickMonth: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).height(44.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
@@ -224,7 +242,27 @@ private fun MonthBar(state: MainUiState, actions: MainActions) = Row(
         month.year == state.ledger.today.year -> month.monthName(style)
         else -> month.monthYear(style)
     }
-    SwapText(name, Modifier.weight(1f).semantics { heading() }, MaterialTheme.typography.titleLarge, ZennyTheme.graphite.ink)
+    val canPick = state.tab != MainTab.Settings && (state.canGoBack || state.canGoForward)
+    val chooseLabel = stringResource(Res.string.main_choose_month)
+    Box(Modifier.weight(1f), Alignment.CenterStart) {
+        Row(
+            Modifier
+                .height(44.dp)
+                .then(if (canPick) Modifier.quietClick(label = chooseLabel, onClick = onPickMonth) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SwapText(name, Modifier.semantics { heading() }, MaterialTheme.typography.titleLarge, ZennyTheme.graphite.ink)
+            if (canPick) {
+                Icon(
+                    painterResource(Res.drawable.ic_line_forward),
+                    null,
+                    Modifier.size(16.dp).rotate(90f),
+                    ZennyTheme.graphite.soft
+                )
+            }
+        }
+    }
     if (state.tab == MainTab.Settings) return@Row
     Arrow(Res.drawable.ic_line_back, stringResource(Res.string.main_previous_month), state.canGoBack) { actions.onMonth(previousMonth(month)) }
     Arrow(Res.drawable.ic_line_forward, stringResource(Res.string.main_next_month), state.canGoForward) { actions.onMonth(nextMonth(month)) }
