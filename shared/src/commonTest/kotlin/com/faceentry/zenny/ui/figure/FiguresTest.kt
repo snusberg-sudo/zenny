@@ -92,6 +92,18 @@ class FiguresTest {
     fun `scanner matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Scanner, "left"), pose(FigureKind.Scanner, "left"))
 
     @Test
+    fun `blocks matches the JS at rest`() = assertShapesMatch(fixture(FigureKind.Blocks, "rest"), pose(FigureKind.Blocks, "rest"))
+
+    @Test
+    fun `blocks matches the JS at its first stop`() = assertShapesMatch(fixture(FigureKind.Blocks, "at0"), pose(FigureKind.Blocks, "at0"))
+
+    @Test
+    fun `blocks matches the JS at its second stop`() = assertShapesMatch(fixture(FigureKind.Blocks, "at1"), pose(FigureKind.Blocks, "at1"))
+
+    @Test
+    fun `blocks matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Blocks, "left"), pose(FigureKind.Blocks, "left"))
+
+    @Test
     fun `a point off the board is rest`() {
         val off = pose(FigureKind.Pegs, "off")
         assertShapesMatch(fixture(FigureKind.Pegs, "off"), off)
@@ -108,7 +120,7 @@ class FiguresTest {
 
     @Test
     fun `an unported figure says so`() {
-        val failed = runCatching { FigureKind.Blocks.create() }.exceptionOrNull()
+        val failed = runCatching { FigureKind.Gates.create() }.exceptionOrNull()
         assertEquals(true, failed is NotImplementedError)
     }
 }

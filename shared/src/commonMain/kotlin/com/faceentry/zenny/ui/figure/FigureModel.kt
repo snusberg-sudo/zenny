@@ -66,6 +66,7 @@ enum class FigureKind(val tour: List<Pt>) {
     ;
 
     fun create(): FigureModel = when (this) {
+        Blocks -> BlocksFigure()
         Pegs -> PegsFigure()
         Feed -> FeedFigure()
         Loupe -> LoupeFigure()
