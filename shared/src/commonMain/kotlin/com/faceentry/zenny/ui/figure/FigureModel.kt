@@ -67,6 +67,7 @@ enum class FigureKind(val tour: List<Pt>) {
 
     fun create(): FigureModel = when (this) {
         Pegs -> PegsFigure()
+        Feed -> FeedFigure()
         else -> throw NotImplementedError("The $name figure is not ported yet")
     }
 }

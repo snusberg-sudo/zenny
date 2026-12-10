@@ -56,6 +56,18 @@ class FiguresTest {
     fun `pegs matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Pegs, "left"), pose(FigureKind.Pegs, "left"))
 
     @Test
+    fun `feed matches the JS at rest`() = assertShapesMatch(fixture(FigureKind.Feed, "rest"), pose(FigureKind.Feed, "rest"))
+
+    @Test
+    fun `feed matches the JS at its first stop`() = assertShapesMatch(fixture(FigureKind.Feed, "at0"), pose(FigureKind.Feed, "at0"))
+
+    @Test
+    fun `feed matches the JS at its second stop`() = assertShapesMatch(fixture(FigureKind.Feed, "at1"), pose(FigureKind.Feed, "at1"))
+
+    @Test
+    fun `feed matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Feed, "left"), pose(FigureKind.Feed, "left"))
+
+    @Test
     fun `a point off the board is rest`() {
         val off = pose(FigureKind.Pegs, "off")
         assertShapesMatch(fixture(FigureKind.Pegs, "off"), off)
