@@ -33,7 +33,7 @@ class AppContainerTest : MainDispatcherTest() {
 
     private fun viewModel() = AppViewModel(
         container.authRepository, container.transactionRepository, container.categoryRepository,
-        container.paymentMethodRepository, container.recurringRepository
+        container.paymentMethodRepository, container.recurringRepository, container.settingsRepository
     )
 
     @Test

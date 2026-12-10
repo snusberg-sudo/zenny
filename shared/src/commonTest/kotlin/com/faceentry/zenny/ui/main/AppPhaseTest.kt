@@ -1,10 +1,12 @@
 package com.faceentry.zenny.ui.main
 
+import com.faceentry.zenny.data.local.InMemoryPreferencesStore
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.RecurringRepository
+import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.awaitState
@@ -19,9 +21,12 @@ import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.err_generic
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AppPhaseTest : MainDispatcherTest() {
     private val tokens = InMemoryTokenStore()
+    private val prefs = InMemoryPreferencesStore()
     private var status = HttpStatusCode.OK
     private var recurringStatus = HttpStatusCode.OK
     private var beforeSignOut: suspend () -> Unit = {}
@@ -39,7 +44,14 @@ class AppPhaseTest : MainDispatcherTest() {
         auth = AuthRepository(api, tokens, { beforeSignOut() }) {}
         transactions = TransactionRepository(api)
         val payments = PaymentMethodRepository(api)
-        return AppViewModel(auth, transactions, CategoryRepository(api), payments, RecurringRepository(api, transactions, payments))
+        return AppViewModel(
+            auth,
+            transactions,
+            CategoryRepository(api),
+            payments,
+            RecurringRepository(api, transactions, payments),
+            SettingsRepository(prefs)
+        )
     }
 
     private suspend fun ready(): AppViewModel {
@@ -117,5 +129,55 @@ class AppPhaseTest : MainDispatcherTest() {
         auth.endSession()
 
         assertEquals(AppPhase.SignedOut(expired = true), vm.phase.awaitState { it is AppPhase.SignedOut })
+    }
+
+    @Test
+    fun `a first start without a session shows the welcome`() = runTest {
+        val vm = viewModel()
+        vm.phase.awaitState { it is AppPhase.SignedOut }
+
+        assertTrue(vm.showWelcome.awaitState { it })
+    }
+
+    @Test
+    fun `finishing the welcome hides it and remembers`() = runTest {
+        val vm = viewModel()
+        vm.showWelcome.awaitState { it }
+
+        vm.finishWelcome()
+
+        assertFalse(vm.showWelcome.awaitState { !it })
+        val restarted = viewModel()
+        restarted.phase.awaitState { it is AppPhase.SignedOut }
+        assertFalse(restarted.showWelcome.value)
+    }
+
+    @Test
+    fun `signing out after the app was ready never shows the welcome`() = runTest {
+        val vm = ready()
+
+        vm.signOut()
+        vm.phase.awaitState { it is AppPhase.SignedOut }
+
+        assertFalse(vm.showWelcome.value)
+        assertTrue(SettingsRepository(prefs).welcomed.value)
+    }
+
+    @Test
+    fun `a start with a session never shows the welcome`() = runTest {
+        val vm = ready()
+
+        assertFalse(vm.showWelcome.value)
+        assertTrue(SettingsRepository(prefs).welcomed.value)
+    }
+
+    @Test
+    fun `leaving halfway through the welcome shows it again`() = runTest {
+        val first = viewModel()
+        first.showWelcome.awaitState { it }
+
+        val second = viewModel()
+        second.phase.awaitState { it is AppPhase.SignedOut }
+        assertTrue(second.showWelcome.awaitState { it })
     }
 }

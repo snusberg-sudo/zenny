@@ -8,13 +8,17 @@ import com.faceentry.zenny.data.repository.AuthRepository
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
 import com.faceentry.zenny.data.repository.RecurringRepository
+import com.faceentry.zenny.data.repository.SettingsRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
@@ -40,10 +44,15 @@ class AppViewModel(
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
     private val payments: PaymentMethodRepository,
-    private val recurring: RecurringRepository
+    private val recurring: RecurringRepository,
+    private val settings: SettingsRepository
 ) : ViewModel() {
     private val _phase = MutableStateFlow<AppPhase>(AppPhase.Starting)
     val phase: StateFlow<AppPhase> = _phase.asStateFlow()
+
+    val showWelcome: StateFlow<Boolean> = combine(phase, settings.welcomed) { current, welcomed ->
+        current is AppPhase.SignedOut && !welcomed
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var loading: Job? = null
 
@@ -60,6 +69,8 @@ class AppViewModel(
             if (session) load() else _phase.value = AppPhase.SignedOut(expired = false)
         }
     }
+
+    fun finishWelcome() = settings.setWelcomed()
 
     fun onSignedIn() = load()
 
@@ -84,7 +95,12 @@ class AppViewModel(
                 async { payments.refresh() }
             ).awaitAll().firstNotNullOfOrNull { it.errorOrNull() }
             rules.await()
-            _phase.value = if (error == null) AppPhase.Ready else AppPhase.Failed(error.toMessage())
+            if (error == null) {
+                settings.setWelcomed()
+                _phase.value = AppPhase.Ready
+            } else {
+                _phase.value = AppPhase.Failed(error.toMessage())
+            }
         }
     }
 }

@@ -7,7 +7,9 @@ import com.faceentry.zenny.data.domain.ZennyThemeMode
 import com.faceentry.zenny.data.local.InMemoryPreferencesStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsRepositoryTest {
 
@@ -114,5 +116,20 @@ class SettingsRepositoryTest {
         assertEquals(listOf(HomeSection.Bills, HomeSection.Latest, HomeSection.Everyday, HomeSection.Days), config.moved(HomeSection.Everyday, 2).order)
         assertEquals(config.order, config.moved(HomeSection.Everyday, -1).order)
         assertEquals(HomeSection.Everyday, config.moved(HomeSection.Everyday, 9).order.last())
+    }
+
+    @Test
+    fun `a fresh install is not welcomed`() {
+        assertFalse(SettingsRepository(InMemoryPreferencesStore()).welcomed.value)
+    }
+
+    @Test
+    fun `welcomed survives a restart`() {
+        val prefs = InMemoryPreferencesStore()
+        val repo = SettingsRepository(prefs)
+        repo.setWelcomed()
+
+        assertTrue(repo.welcomed.value)
+        assertTrue(SettingsRepository(prefs).welcomed.value)
     }
 }

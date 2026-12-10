@@ -96,7 +96,7 @@ fun AppFrame() {
     val app = viewModel {
         AppViewModel(
             container.authRepository, container.transactionRepository, container.categoryRepository,
-            container.paymentMethodRepository, container.recurringRepository
+            container.paymentMethodRepository, container.recurringRepository, container.settingsRepository
         )
     }
     val sign = viewModel { SignInViewModel(container.authRepository, container.settingsRepository) }

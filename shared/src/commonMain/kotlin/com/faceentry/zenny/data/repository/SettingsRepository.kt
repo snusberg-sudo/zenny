@@ -62,8 +62,19 @@ class SettingsRepository(private val preferences: PreferencesStore) {
         _animations.value = on
     }
 
+    private val _welcomed = MutableStateFlow(preferences.getString(KEY_WELCOMED) == ON)
+
+    /** Set once the welcome is finished or the app has reached Ready; never cleared. */
+    val welcomed: StateFlow<Boolean> = _welcomed.asStateFlow()
+
+    fun setWelcomed() {
+        preferences.putString(KEY_WELCOMED, ON)
+        _welcomed.value = true
+    }
+
     private companion object {
         const val KEY_ANIMATIONS = "animations"
+        const val KEY_WELCOMED = "welcomed"
         const val ON = "on"
         const val OFF = "off"
         const val KEY_EMAIL = "account_email"
