@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -64,6 +65,8 @@ import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.fullDate
 import com.faceentry.zenny.ui.components.quietClick
 import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
+import com.faceentry.zenny.ui.figure.FigureKind
+import com.faceentry.zenny.ui.figure.HairlineFigure
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.focusIn
 import com.faceentry.zenny.ui.theme.inkTween
@@ -216,13 +219,16 @@ fun ScanScreen(
 @Composable
 private fun Sorry(canRetry: Boolean, onType: () -> Unit, onAgain: () -> Unit) = Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
     Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-        Text(
-            stringResource(if (canRetry) Res.string.scan_nothing else Res.string.scan_unavailable).withJapaneseLineBreaks(),
-            Modifier.semantics { heading() },
-            ZennyTheme.graphite.ink,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            HairlineFigure(FigureKind.Scanner, Modifier.width(300.dp))
+            Text(
+                stringResource(if (canRetry) Res.string.scan_nothing else Res.string.scan_unavailable).withJapaneseLineBreaks(),
+                Modifier.semantics { heading() },
+                ZennyTheme.graphite.ink,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center
+            )
+        }
     }
     if (canRetry) {
         QuietButton(stringResource(Res.string.scan_type), onType)
