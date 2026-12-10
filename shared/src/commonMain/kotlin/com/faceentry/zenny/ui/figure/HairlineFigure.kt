@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -30,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.faceentry.zenny.ui.theme.GraphiteColors
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
 // A Hairline figure drawn on a canvas: the model says what is on show, this paints it. The frame
@@ -69,7 +71,15 @@ fun HairlineFigure(kind: FigureKind, modifier: Modifier = Modifier, drive: Figur
     // recomposition must not restart the loop, which would lose a pending up.
     val currentDrive by rememberUpdatedState(drive)
     val unseen = drive is FigureDrive.Unseen
-    LaunchedEffect(live, unseen, reduced) { live.run({ currentDrive }) { frame.intValue++ } }
+    LaunchedEffect(live, unseen, reduced) {
+        if (unseen) {
+            launch {
+                snapshotFlow { (currentDrive as? FigureDrive.Unseen)?.point() }
+                    .collect { live.wake.trySend(Unit) }
+            }
+        }
+        live.run({ currentDrive }) { frame.intValue++ }
+    }
 
     val touch = Modifier.pointerInput(live) {
         awaitPointerEventScope {
@@ -127,8 +137,7 @@ private class LiveFigure(kind: FigureKind) {
     var touched = false
 
     /**
-     * Frames while something moves, then waits for a touch. An [FigureDrive.Unseen] drive is asked every
-     * frame and never sleeps, but it only repaints when the figure moved or the point changed.
+     * Frames while something moves, then sleeps until a touch or a changed [FigureDrive.Unseen] point wakes it.
      */
     suspend fun run(drive: () -> FigureDrive, repaint: () -> Unit) {
         // The first pass always paints: the reason for the restart (reduced motion, a new theme) may show.
@@ -138,7 +147,6 @@ private class LiveFigure(kind: FigureKind) {
             while (busy) {
                 var changed = false
                 var moving = false
-                var watching = false
                 var hadTouch = false
                 withFrameNanos {
                     val now = now()
@@ -148,7 +156,6 @@ private class LiveFigure(kind: FigureKind) {
                     touched = false
                     val d = drive()
                     if (d is FigureDrive.Unseen) {
-                        watching = true
                         val at = d.point()
                         if (at != null) runner.move(at, now) else if (unseenPoint != null) runner.up(now)
                         changed = at != unseenPoint
@@ -158,14 +165,13 @@ private class LiveFigure(kind: FigureKind) {
                     }
                     moving = runner.step(dt, now)
                 }
-                busy = moving || watching
+                busy = moving
                 // The frame that settles still has to be drawn, so the one after a moving frame paints too.
-                if (moving || movedBefore || changed || hadTouch || !watching) repaint()
+                if (moving || movedBefore || changed || hadTouch) repaint()
                 movedBefore = moving
             }
             wake.receive()
             last = now()
-            movedBefore = true
         }
     }
 }
