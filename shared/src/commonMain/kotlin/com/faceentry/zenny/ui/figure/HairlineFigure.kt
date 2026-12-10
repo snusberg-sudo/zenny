@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -63,7 +65,11 @@ fun HairlineFigure(kind: FigureKind, modifier: Modifier = Modifier, drive: Figur
     val graphite = ZennyTheme.graphite
     val palette = remember(graphite) { graphite.figurePalette() }
 
-    LaunchedEffect(live, drive, reduced) { live.run(drive) { frame.intValue++ } }
+    // The effect is keyed on the kind of drive, not the instance: a caller that builds a new Unseen each
+    // recomposition must not restart the loop, which would lose a pending up.
+    val currentDrive by rememberUpdatedState(drive)
+    val unseen = drive is FigureDrive.Unseen
+    LaunchedEffect(live, unseen, reduced) { live.run({ currentDrive }) { frame.intValue++ } }
 
     val touch = if (drive is FigureDrive.Touch) {
         Modifier.pointerInput(live) {
@@ -117,27 +123,44 @@ private class LiveFigure(kind: FigureKind) {
         runner.step(0.0, last)
     }
 
-    /** Frames while something moves, then waits for a touch; an [FigureDrive.Unseen] drive never sleeps, it is asked every frame. */
-    suspend fun run(drive: FigureDrive, repaint: () -> Unit) {
-        var wasThere = false
+    // Whether the last unseen poll found a point; kept here so it survives the loop being restarted.
+    private var unseenPoint: Pt? = null
+
+    /**
+     * Frames while something moves, then waits for a touch. An [FigureDrive.Unseen] drive is asked every
+     * frame and never sleeps, but it only repaints when the figure moved or the point changed.
+     */
+    suspend fun run(drive: () -> FigureDrive, repaint: () -> Unit) {
+        // The first pass always paints: the reason for the restart (reduced motion, a new theme) may show.
+        var movedBefore = true
         while (true) {
             var busy = true
             while (busy) {
+                var changed = false
+                var moving = false
+                var watching = false
                 withFrameNanos {
                     val now = now()
                     val dt = ((now - last) / 1000).coerceIn(0.0, MAX_DT)
                     last = now
-                    if (drive is FigureDrive.Unseen) {
-                        val at = drive.point()
-                        if (at != null) runner.move(at, now) else if (wasThere) runner.up(now)
-                        wasThere = at != null
+                    val d = drive()
+                    if (d is FigureDrive.Unseen) {
+                        watching = true
+                        val at = d.point()
+                        if (at != null) runner.move(at, now) else if (unseenPoint != null) runner.up(now)
+                        changed = at != unseenPoint
+                        unseenPoint = at
                     }
-                    busy = runner.step(dt, now) || drive is FigureDrive.Unseen
+                    moving = runner.step(dt, now)
                 }
-                repaint()
+                busy = moving || watching
+                // The frame that settles still has to be drawn, so the one after a moving frame paints too.
+                if (moving || movedBefore || changed || !watching) repaint()
+                movedBefore = moving
             }
             wake.receive()
             last = now()
+            movedBefore = true
         }
     }
 }
