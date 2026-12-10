@@ -1,5 +1,6 @@
 package com.faceentry.zenny.ui.main
 
+import com.faceentry.zenny.ui.figure.FigureKind
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockLook
 import com.faceentry.zenny.ui.stage.BlockRect
@@ -36,9 +37,12 @@ fun statsScene(
     return kit.build(height + 10f)
 }
 
+/** The line, under the feed when the month has nothing at all. */
 private fun SceneKit.nothing(ledger: MonthLedger): Float {
-    label("nothing", 20f, words.nothingIn(ledger.month), LabelStyle.Quiet)
-    return 60f
+    var y = 20f
+    if (ledger.isEmpty) y += figure(FigureKind.Feed, y) + 8f
+    label("nothing", y, words.nothingIn(ledger.month), LabelStyle.Quiet)
+    return y + 40f
 }
 
 /** One bar per group, then the bills. Returns where it ends, like the functions below. */

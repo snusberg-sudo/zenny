@@ -2,6 +2,7 @@ package com.faceentry.zenny.ui.main
 
 import com.faceentry.zenny.data.domain.HomeConfig
 import com.faceentry.zenny.data.domain.HomeSection
+import com.faceentry.zenny.ui.figure.FigureKind
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockLook
 import com.faceentry.zenny.ui.stage.BlockSpec
@@ -23,7 +24,16 @@ fun homeScene(ledger: MonthLedger, config: HomeConfig, words: SceneWords, width:
         if (y > 0f) y += SECTION_GAP
     }
 
-    config.order.filter { it !in config.hidden }.forEach { section ->
+    // A month with nothing at all shows the feed in place of every section, whichever are hidden.
+    val sections = if (ledger.isEmpty) emptyList() else config.order.filter { it !in config.hidden }
+    if (ledger.isEmpty) {
+        y = 8f
+        y += kit.figure(FigureKind.Feed, y) + 8f
+        kit.label("nothing", y, words.nothingIn(ledger.month), LabelStyle.Quiet)
+        y += HEADING
+    }
+
+    sections.forEach { section ->
         when (section) {
             HomeSection.Everyday -> {
                 gap()

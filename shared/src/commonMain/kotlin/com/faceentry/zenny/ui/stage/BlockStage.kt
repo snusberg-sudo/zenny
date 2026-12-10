@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.faceentry.zenny.ui.category.categoryIcon
+import com.faceentry.zenny.ui.figure.HairlineFigure
 import com.faceentry.zenny.ui.theme.GraphiteColors
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import org.jetbrains.compose.resources.painterResource
@@ -185,6 +187,7 @@ fun BlockStage(
                 ) {
                     FadingWords({ engine.departing }, state, generation, { animating.value }, colors, text, viewport)
                     FadingWords({ engine.arriving }, state, generation, { animating.value }, colors, text, viewport)
+                    StageFigures(state, generation) { animating.value }
                     Spoken(layout, window(chunk, viewport), onTap)
                 }
             }
@@ -234,6 +237,43 @@ private fun FadingWords(
                 drawContext.transform.translate(0f, words.top * density)
             }
     )
+}
+
+/**
+ * The figures among the labels, placed where their words would be drawn and fading and blurring with them. Composed
+ * again only for a new layout and once its words have settled; the fade is read while drawing.
+ */
+@Composable
+private fun StageFigures(state: StageState, generation: Int, animating: () -> Boolean) {
+    val engine = state.engine
+    val settled = !animating()
+    val shown = remember(generation, settled) {
+        val groups = if (settled) emptyList() else listOfNotNull(engine.arriving, engine.departing)
+        (engine.staying.map { it to null } + groups.flatMap { group -> group.labels.map { it to group } })
+            .filter { (label, _) -> label.style == LabelStyle.Figure }
+    }
+    val blurs = ZennyTheme.blur
+    shown.forEach { (label, group: LabelGroup?) ->
+        val kind = label.figure ?: return@forEach
+        // Arriving and staying figures are both the new layout's: one that lands keeps its place and its springs.
+        key(if (group?.arriving == false) "out" else "in", label.id) {
+            HairlineFigure(
+                kind,
+                Modifier
+                    .absoluteOffset((label.x + STAGE_EDGE).dp, (label.y + (group?.shift ?: 0f)).dp)
+                    .width(label.w.dp)
+                    .graphicsLayer {
+                        if (group == null) return@graphicsLayer
+                        state.frame
+                        val current = group === (if (group.arriving) engine.arriving else engine.departing)
+                        // A group that is no longer the engine's has finished: arrived and staying, or gone.
+                        alpha = if (current) group.alpha(engine.clock) else if (group.arriving) 1f else 0f
+                        val blur = if (current && blurs) group.blur(engine.clock) * density else 0f
+                        renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
+                    }
+            )
+        }
+    }
 }
 
 /** Every icon the stage has needed so far, so one that is leaving can still be drawn. */

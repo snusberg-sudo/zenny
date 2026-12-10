@@ -3,8 +3,10 @@ package com.faceentry.zenny.ui.main
 import com.faceentry.zenny.data.domain.HomeConfig
 import com.faceentry.zenny.data.domain.HomeSection
 import com.faceentry.zenny.data.domain.Transaction
+import com.faceentry.zenny.ui.figure.FigureKind
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockLook
+import com.faceentry.zenny.ui.stage.LabelStyle
 import com.faceentry.zenny.ui.stage.StageLayout
 import com.faceentry.zenny.ui.stats.MonthTotal
 import com.faceentry.zenny.ui.stats.monthTotals
@@ -175,12 +177,52 @@ class ScenesTest {
             assertTrue(it.blocks.isEmpty())
             assertNotNull(it.label("Nothing in December"))
         }
+        (stats + list + home).forEach { it.assertFigureAbove(FigureKind.Feed, "Nothing in December") }
         assertEquals(listOf<BlockKey>(BlockKey.Group("set:home")), home.blocks.map { it.key })
         (stats + list + home).forEach { scene ->
             val numbers = scene.labels.flatMap { listOf(it.x, it.y, it.w) } +
                 scene.blocks.flatMap { listOf(it.rect.x, it.rect.y, it.rect.w, it.rect.h, it.rect.r) } + scene.height
             assertTrue(numbers.all { it.isFinite() })
         }
+    }
+
+    @Test
+    fun `a month with only salary has the line and no figure`() {
+        val salary = ledger(listOf(earn("1", 250_000, dec(5))))
+        val home = homeScene(salary, HomeConfig(), words, width)
+        val stats = statsScene(salary, emptyList(), StatsMode.Category, null, words, width)
+
+        listOf(home, stats).forEach { scene ->
+            assertNotNull(scene.label("Nothing in December"))
+            assertTrue(scene.labels.none { it.figure != null })
+        }
+    }
+
+    @Test
+    fun `a narrowed empty activity shows the loupe`() {
+        val list = activityScene(emptyList(), emptyList(), Today, words, width, narrowed = true)
+
+        list.assertFigureAbove(FigureKind.Loupe, "No match")
+        assertTrue(list.labels.none { it.figure == FigureKind.Feed })
+    }
+
+    @Test
+    fun `home with every section hidden still shows the figure on an empty month`() {
+        val home = homeScene(ledger(emptyList()), HomeConfig(hidden = HomeSection.entries.toSet()), words, width)
+
+        home.assertFigureAbove(FigureKind.Feed, "Nothing in December")
+        assertEquals(listOf<BlockKey>(BlockKey.Group("set:home")), home.blocks.map { it.key })
+    }
+
+    private fun StageLayout.assertFigureAbove(kind: FigureKind, text: String) {
+        val figure = assertNotNull(labels.singleOrNull { it.figure != null }, "one figure")
+        val line = assertNotNull(label(text))
+        assertEquals(kind, figure.figure)
+        assertEquals(LabelStyle.Figure, figure.style)
+        assertEquals(FIGURE_W, figure.w)
+        assertEquals((width - FIGURE_W) / 2, figure.x)
+        assertTrue(figure.y + FIGURE_H <= line.y, "the figure sits above the line")
+        assertTrue(line.y < height, "the line is inside the scene")
     }
 
     @Test

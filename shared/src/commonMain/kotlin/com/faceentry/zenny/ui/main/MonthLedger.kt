@@ -55,7 +55,9 @@ data class MonthLedger(
     val bills: LedgerGroup?,
     /** Empty for a past month. */
     val upcoming: List<UpcomingBill>,
-    val latest: List<Transaction>
+    val latest: List<Transaction>,
+    /** No entries of either type and nothing still to come. */
+    val isEmpty: Boolean
 ) {
     val isCurrent: Boolean get() = month == today.monthStart()
 }
@@ -80,6 +82,7 @@ fun monthLedger(
 
     val categoryById = categories.associateBy { it.id }
     val paymentById = payments.associateBy { it.id }
+    val upcoming = if (isCurrent) upcomingBills(rules, start, today) else emptyList()
 
     return MonthLedger(
         month = start,
@@ -98,8 +101,9 @@ fun monthLedger(
         byDay = everyday.groupBy { it.occurredOn }.toList().sortedBy { it.first }
             .map { (day, list) -> group("day:$day", null, null, list) },
         bills = bills.takeIf { it.isNotEmpty() }?.let { group("bills", null, null, it) },
-        upcoming = if (isCurrent) upcomingBills(rules, start, today) else emptyList(),
-        latest = expenses.sortedByDescending { it.occurredOn }.take(LATEST_COUNT)
+        upcoming = upcoming,
+        latest = expenses.sortedByDescending { it.occurredOn }.take(LATEST_COUNT),
+        isEmpty = inMonth.isEmpty() && upcoming.isEmpty()
     )
 }
 

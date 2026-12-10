@@ -96,9 +96,10 @@ fun RecurringRoute(
 fun RecurringScreen(state: RecurringUiState, actions: BillsActions) {
     val colors = ZennyTheme.graphite
     val button = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val empty = state.isEmpty && !state.loading && state.error == null
     EditPage(
         title = stringResource(Res.string.settings_per_month, "¥" + state.monthlyYen.groupedDigits()),
-        hint = stringResource(if (state.isEmpty && !state.loading && state.error == null) Res.string.bills_empty else Res.string.bills_hint),
+        hint = stringResource(if (empty) Res.string.bills_empty else Res.string.bills_hint),
         add = stringResource(Res.string.bills_add),
         onAdd = { actions.onAdd(button[0]) },
         onClose = actions.onClose,
@@ -106,8 +107,8 @@ fun RecurringScreen(state: RecurringUiState, actions: BillsActions) {
         onRetry = actions.onRetry,
         addModifier = Modifier.onGloballyPositioned { button[0] = it }
     ) {
-        if (state.isEmpty && !state.loading && state.error == null) {
-            HairlineFigure(FigureKind.Pegs, Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).width(200.dp))
+        if (empty) {
+            HairlineFigure(FigureKind.Pegs, Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).width(300.dp))
         }
         listOf(Res.string.bills_bills to state.bills, Res.string.bills_income to state.income).forEachIndexed { index, (title, rows) ->
             if (rows.isNotEmpty()) {

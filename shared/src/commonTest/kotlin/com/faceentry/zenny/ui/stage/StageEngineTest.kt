@@ -1,5 +1,6 @@
 package com.faceentry.zenny.ui.stage
 
+import com.faceentry.zenny.ui.figure.FigureKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -109,6 +110,26 @@ class StageEngineTest {
         assertTrue(going.alpha(0.09f) > 0f)
         assertTrue(coming.blur(0.09f) <= going.blur(0.09f))
         assertEquals(1f, coming.alpha(0.36f))
+    }
+
+    @Test
+    fun `a figure label swaps in place like words`() {
+        fun figure(kind: FigureKind) = LabelSpec("figure:${kind.name}", 25f, 20f, 300f, style = LabelStyle.Figure, figure = kind)
+        val feed = figure(FigureKind.Feed)
+        val loupe = figure(FigureKind.Loupe)
+        val engine = StageEngine()
+        engine.show(StageLayout(emptyList(), listOf(feed), 800f), "activity", 0f, 0f, 800f, false)
+        var nanos = 1L
+        repeat(40) { engine.tick(nanos); nanos += 16_000_000L }
+        assertEquals(listOf(feed), engine.staying)
+
+        engine.show(StageLayout(emptyList(), listOf(loupe), 800f), "activity", 0f, 0f, 800f, false)
+
+        assertEquals(listOf(feed), engine.departing?.labels)
+        assertEquals(listOf(loupe), engine.arriving?.labels)
+        assertEquals(0f, engine.departing?.shift)
+        assertTrue(engine.staying.isEmpty())
+        assertTrue(engine.actors.isEmpty(), "no block and no move")
     }
 
     private val heart = BlockRect(150f, 300f, 50f, 70f, 6f)

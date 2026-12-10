@@ -62,6 +62,21 @@ class MonthLedgerTest {
     }
 
     @Test
+    fun `a month with only salary is not empty`() {
+        assertFalse(ledger(listOf(earn("1", 250_000, dec(5)))).isEmpty)
+    }
+
+    @Test
+    fun `a month with only an unpaid bill is not empty`() {
+        assertFalse(ledger(emptyList(), listOf(rule("1", "Netflix", dec(15)))).isEmpty)
+    }
+
+    @Test
+    fun `a month with nothing is empty`() {
+        assertTrue(ledger(emptyList()).isEmpty)
+    }
+
+    @Test
     fun `latest is the four newest purchases`() {
         val ledger = ledger((1..6).map { spend("$it", 100, dec(it)) } + earn("9", 100, dec(8)))
 

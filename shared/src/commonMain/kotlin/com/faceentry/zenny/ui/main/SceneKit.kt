@@ -1,6 +1,7 @@
 package com.faceentry.zenny.ui.main
 
 import com.faceentry.zenny.data.domain.Transaction
+import com.faceentry.zenny.ui.figure.FigureKind
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockLook
 import com.faceentry.zenny.ui.stage.BlockRect
@@ -21,6 +22,10 @@ private const val TILE_CORNER = 12f
 private const val TEXT_X = 54f
 internal const val BILLS_ICON = "home"
 
+/** An empty place's figure, in dp: 400 by 320 like its drawing. */
+internal const val FIGURE_W = 300f
+internal const val FIGURE_H = 240f
+
 /** Collects blocks and labels for one scene. Sizes are the mockup's, in dp. */
 internal class SceneKit(val words: SceneWords, val width: Float) {
     val blocks = mutableListOf<BlockSpec>()
@@ -34,6 +39,12 @@ internal class SceneKit(val words: SceneWords, val width: Float) {
 
     fun rule(id: String, y: Float) {
         labels += LabelSpec(id, 0f, y, width, style = LabelStyle.Rule)
+    }
+
+    /** A line figure, centred. Returns its height. */
+    fun figure(kind: FigureKind, y: Float): Float {
+        labels += LabelSpec("figure:${kind.name}", (width - FIGURE_W) / 2, y, FIGURE_W, style = LabelStyle.Figure, figure = kind)
+        return FIGURE_H
     }
 
     /** An icon tile with two lines and an amount, 60dp high. */

@@ -147,7 +147,7 @@ private fun DrawScope.drawContents(
     }
 }
 
-/** [offset] is added to each label's y, in dp. */
+/** [offset] is added to each label's y, in dp. Figures are left to [StageFigures]. */
 internal inline fun DrawScope.drawLabels(
     labels: List<LabelSpec>,
     colors: GraphiteColors,
@@ -156,6 +156,7 @@ internal inline fun DrawScope.drawLabels(
     offset: (LabelSpec) -> Float
 ) {
     for (label in labels) {
+        if (label.style == LabelStyle.Figure) continue
         val y = label.y + offset(label)
         if (y < window.start || y > window.endInclusive) continue
         drawLabel(label, y, colors, text)

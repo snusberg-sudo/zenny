@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.PaymentMethod
 import com.faceentry.zenny.data.domain.Transaction
+import com.faceentry.zenny.ui.figure.FigureKind
 import com.faceentry.zenny.ui.stage.BlockKey
 import com.faceentry.zenny.ui.stage.BlockLook
 import com.faceentry.zenny.ui.stage.LabelStyle
@@ -138,8 +139,10 @@ fun activityScene(
     }
 
     if (days.isEmpty() && upcoming.isEmpty()) {
-        kit.label("nothing", 20f, if (narrowed) words.noMatch else words.nothingIn(month.monthStart()), LabelStyle.Quiet)
-        y = 60f
+        y = 20f
+        y += kit.figure(if (narrowed) FigureKind.Loupe else FigureKind.Feed, y) + 8f
+        kit.label("nothing", y, if (narrowed) words.noMatch else words.nothingIn(month.monthStart()), LabelStyle.Quiet)
+        y += 40f
     }
     return kit.build(y)
 }

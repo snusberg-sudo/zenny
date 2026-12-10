@@ -1,6 +1,7 @@
 package com.faceentry.zenny.ui.stage
 
 import androidx.compose.runtime.Immutable
+import com.faceentry.zenny.ui.figure.FigureKind
 
 /** What a block stands for. The same key in two layouts is the same block, so it travels between them. */
 sealed interface BlockKey {
@@ -59,9 +60,14 @@ data class BlockSpec(
     val touch: BlockRect? = null
 )
 
-enum class LabelStyle { Row, Heading, Quiet, Rule, Centered }
+enum class LabelStyle {
+    Row, Heading, Quiet, Rule, Centered,
 
-/** Words on the stage. They never move between places; they blur out and in. */
+    /** A line figure, [w] wide; the stage composes it rather than drawing it. */
+    Figure
+}
+
+/** Words on the stage, or a figure. They never move between places; they blur out and in. */
 @Immutable
 data class LabelSpec(
     val id: String,
@@ -73,7 +79,9 @@ data class LabelSpec(
     val amount: String? = null,
     val style: LabelStyle = LabelStyle.Row,
     /** The row tile these words belong to. They follow it when rows shift within a scene. */
-    val rides: BlockKey? = null
+    val rides: BlockKey? = null,
+    /** Set only with [LabelStyle.Figure]. */
+    val figure: FigureKind? = null
 )
 
 @Immutable
