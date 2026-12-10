@@ -70,3 +70,36 @@ enum class FigureKind(val tour: List<Pt>) {
         else -> throw NotImplementedError("The $name figure is not ported yet")
     }
 }
+
+/**
+ * Drives a [model] from a finger. A finger has no "pointer left" the way a mouse has, so lifting
+ * it ([up]) lets the figure rest only after [leaveDelay] ms, and touching again before then keeps
+ * the answer. The frame loop calls [step] and stops when it returns false.
+ */
+class FigureRunner(val model: FigureModel, val leaveDelay: Double = 1400.0) {
+    private var leaveAt = Double.NaN
+
+    fun down(at: Pt, now: Double) {
+        leaveAt = Double.NaN
+        model.down(at, now)
+    }
+
+    fun move(at: Pt, now: Double) {
+        leaveAt = Double.NaN
+        model.move(at, now)
+    }
+
+    fun up(now: Double) {
+        leaveAt = now + leaveDelay
+    }
+
+    /** One frame: a due leave happens, then the model advances. True while it moves or a leave is waiting. */
+    fun step(dt: Double, now: Double): Boolean {
+        if (!leaveAt.isNaN() && now >= leaveAt) {
+            leaveAt = Double.NaN
+            model.leave(now)
+        }
+        val moving = model.tick(dt, now)
+        return moving || !leaveAt.isNaN()
+    }
+}

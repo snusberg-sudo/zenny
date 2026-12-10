@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -31,6 +32,8 @@ import com.faceentry.zenny.ui.components.dateStyle
 import com.faceentry.zenny.ui.components.dayMonth
 import com.faceentry.zenny.ui.components.groupedDigits
 import com.faceentry.zenny.ui.components.quietClick
+import com.faceentry.zenny.ui.figure.FigureKind
+import com.faceentry.zenny.ui.figure.HairlineFigure
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.transaction.TextAction
 import org.jetbrains.compose.resources.stringResource
@@ -103,6 +106,9 @@ fun RecurringScreen(state: RecurringUiState, actions: BillsActions) {
         onRetry = actions.onRetry,
         addModifier = Modifier.onGloballyPositioned { button[0] = it }
     ) {
+        if (state.isEmpty && !state.loading && state.error == null) {
+            HairlineFigure(FigureKind.Pegs, Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).width(200.dp))
+        }
         listOf(Res.string.bills_bills to state.bills, Res.string.bills_income to state.income).forEachIndexed { index, (title, rows) ->
             if (rows.isNotEmpty()) {
                 Text(
