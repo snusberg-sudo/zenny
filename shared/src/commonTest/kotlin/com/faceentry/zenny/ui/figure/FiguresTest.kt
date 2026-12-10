@@ -2,6 +2,7 @@ package com.faceentry.zenny.ui.figure
 
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The fixture protocol of hairline/fixtures.mjs, in Kotlin. */
 private class Run(kind: FigureKind) {
@@ -133,10 +134,35 @@ class FiguresTest {
     fun `every figure settles`() {
         for (kind in FigureKind.entries) {
             val r = Run(kind)
+            assertTrue(r.figure.shapes().isNotEmpty(), "${kind.name} empty before first tick")
             r.figure.move(kind.tour[0], r.now)
+            r.now += 1000.0 / 60
+            assertTrue(r.figure.tick(1.0 / 60, r.now), "${kind.name} did not start moving on move")
             r.settle(600)
             r.now += 1000.0 / 60
-            assertFalse(r.figure.tick(1.0 / 60, r.now), "${kind.name} still moving")
+            assertFalse(r.figure.tick(1.0 / 60, r.now), "${kind.name} still moving after move")
+            r.figure.leave(r.now)
+            r.now += 1000.0 / 60
+            assertTrue(r.figure.tick(1.0 / 60, r.now), "${kind.name} did not start moving on leave")
+            r.settle(600)
+            r.now += 1000.0 / 60
+            assertFalse(r.figure.tick(1.0 / 60, r.now), "${kind.name} still moving after leave")
+        }
+    }
+
+    @Test
+    fun `every figure rests when the pointer moves off the figure`() {
+        for (kind in FigureKind.entries) {
+            val rest = fixture(kind, "rest")
+            for (outside in listOf(Pt(-100.0, -100.0), Pt(500.0, 500.0))) {
+                val r = Run(kind)
+                r.settle()
+                r.figure.move(kind.tour[0], r.now)
+                r.settle()
+                r.figure.move(outside, r.now)
+                r.settle(600)
+                assertShapesMatch(rest, r.figure.shapes())
+            }
         }
     }
 }

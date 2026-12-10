@@ -58,7 +58,7 @@ class GatesFigure(value: Double = 14.0) : FigureModel() {
         var dot = Pt(0.0, 0.0)
     }
 
-    private var liftMax = value
+    private val liftMax = value
 
     private val cam = Cam(45.0, 0.5, 1.72).apply {
         fit(
@@ -184,7 +184,7 @@ class GatesFigure(value: Double = 14.0) : FigureModel() {
         return best
     }
 
-    private fun retarget(a: Int, immediate: Boolean, now: Double) {
+    private fun retarget(a: Int, now: Double) {
         val from = if (a >= 0) a else if (act >= 0) act else REST_MARK
         act = a
         val hiIdx = if (a >= 0) a else REST_MARK
@@ -196,7 +196,7 @@ class GatesFigure(value: Double = 14.0) : FigureModel() {
                 dist == 1 -> 2.5 + liftMax * 0.28
                 else -> 2.5
             }
-            gt.z.set(target, now, if (immediate) 0.0 else abs(i - from) * STAG)
+            gt.z.set(target, now, abs(i - from) * STAG)
             gt.lit = i == hiIdx
         }
         basins.forEachIndexed { k, bs ->
@@ -208,23 +208,17 @@ class GatesFigure(value: Double = 14.0) : FigureModel() {
                 else -> -0.8
             }
             val dist = if (a < 0) 0 else abs(k - a)
-            bs.h.set(clamp(REST_W[k] + delta, 4.5, WH - 2), now, if (immediate) 0.0 else dist * STAG)
+            bs.h.set(clamp(REST_W[k] + delta, 4.5, WH - 2), now, dist * STAG)
         }
     }
 
     override fun move(at: Pt, now: Double) {
         val a = hit(at)
-        if (a != act) retarget(a, false, now)
+        if (a != act) retarget(a, now)
     }
 
     override fun leave(now: Double) {
-        if (act != -1) retarget(-1, false, now)
-    }
-
-    /** Changes how high the picked gate lifts. */
-    fun set(value: Double, now: Double) {
-        liftMax = value
-        if (act >= 0) retarget(act, true, now)
+        if (act != -1) retarget(-1, now)
     }
 
     override fun shapes(): List<FigureShape> {

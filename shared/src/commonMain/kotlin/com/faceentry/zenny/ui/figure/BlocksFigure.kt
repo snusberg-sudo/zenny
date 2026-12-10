@@ -51,7 +51,7 @@ class BlocksFigure(value: Double = 18.0) : FigureModel() {
         val dots = Array(sp.dots) { Pt(0.0, 0.0) }
     }
 
-    private var liftMax = value
+    private val liftMax = value
 
     private val cam = Cam(45.0, 0.5, 1.54).apply {
         fit(
@@ -119,13 +119,13 @@ class BlocksFigure(value: Double = 18.0) : FigureModel() {
         return -1
     }
 
-    private fun retarget(a: Int, immediate: Boolean, now: Double) {
+    private fun retarget(a: Int, now: Double) {
         val ref = tiles[if (a >= 0) a else if (act >= 0) act else REST_MARK]
         act = a
         val hiIdx = if (a >= 0) a else REST_MARK
         tiles.forEachIndexed { i, tl ->
             val dist = hypot(tl.cx - ref.cx, tl.cy - ref.cy)
-            val delay = if (immediate) 0.0 else jsRound(dist / 34) * STAG
+            val delay = jsRound(dist / 34) * STAG
             val h0 = tl.sp.h0
             val target = when {
                 a < 0 -> h0
@@ -140,17 +140,11 @@ class BlocksFigure(value: Double = 18.0) : FigureModel() {
 
     override fun move(at: Pt, now: Double) {
         val a = hit(at)
-        if (a != act) retarget(a, false, now)
+        if (a != act) retarget(a, now)
     }
 
     override fun leave(now: Double) {
-        if (act != -1) retarget(-1, false, now)
-    }
-
-    /** Changes how far the picked tile lifts. */
-    fun set(value: Double, now: Double) {
-        liftMax = value
-        if (act >= 0) retarget(act, true, now)
+        if (act != -1) retarget(-1, now)
     }
 
     override fun shapes(): List<FigureShape> {

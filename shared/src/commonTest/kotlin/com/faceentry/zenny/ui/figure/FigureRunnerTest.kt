@@ -75,6 +75,21 @@ class FigureRunnerTest {
     }
 
     @Test
+    fun `pressing down again within the pause keeps the answer`() {
+        val r = Rig()
+        r.settle()
+        r.runner.move(tour[1], r.now)
+        r.settle()
+        val up = r.now
+        r.runner.up(up)
+        r.stepTo(up + 700)
+        r.runner.down(tour[1], r.now)
+        r.stepTo(up + 3000)
+        assertEquals(settled(1), r.shapes)
+        assertNotEquals(settled(null), r.shapes)
+    }
+
+    @Test
     fun `step keeps asking for frames while a leave is pending`() {
         val r = Rig()
         r.settle()

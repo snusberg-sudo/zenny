@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +64,7 @@ fun HairlineFigure(kind: FigureKind, modifier: Modifier = Modifier, drive: Figur
     val live = remember(kind) { LiveFigure(kind) }
     val frame = remember(live) { mutableIntStateOf(0) }
     val reduced = ZennyTheme.reducedMotion
-    live.runner.model.reduced = reduced
+    SideEffect { live.runner.model.reduced = reduced }
     val graphite = ZennyTheme.graphite
     val palette = remember(graphite) { graphite.figurePalette() }
 
@@ -109,7 +110,7 @@ fun HairlineFigure(kind: FigureKind, modifier: Modifier = Modifier, drive: Figur
             .then(touch)
             .drawBehind {
                 frame.intValue
-                drawFigure(live.runner.model.shapes(), palette, live.looks)
+                drawFigure(live.runner.model.shapes(), palette, live.looks, live.painter)
             },
     )
 }
@@ -119,6 +120,7 @@ private class LiveFigure(kind: FigureKind) {
     val runner = FigureRunner(kind.create())
     val wake = Channel<Unit>(Channel.CONFLATED)
     val looks = HashMap<String, Look>()
+    val painter = FigurePainter()
     private val start = TimeSource.Monotonic.markNow()
     private var last = 0.0
 
@@ -217,19 +219,41 @@ private fun Path.addOutline(outline: Outline) {
     }
 }
 
-private fun DrawScope.drawFigure(shapes: List<FigureShape>, palette: FigurePalette, looks: HashMap<String, Look>) {
+/** Reuses the path and strokes across frames so drawing allocates nothing per tick. */
+private class FigurePainter {
+    val path = Path()
+    private var cachedPx = Float.NaN
+    var solid = Stroke(0f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        private set
+    var dashed = solid
+        private set
+
+    fun strokesFor(px: Float) {
+        if (px == cachedPx) return
+        cachedPx = px
+        val width = STROKE_DP * px
+        solid = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        dashed = Stroke(
+            width, cap = StrokeCap.Round, join = StrokeJoin.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_ON_DP * px, DASH_OFF_DP * px)),
+        )
+    }
+}
+
+private fun DrawScope.drawFigure(
+    shapes: List<FigureShape>,
+    palette: FigurePalette,
+    looks: HashMap<String, Look>,
+    painter: FigurePainter,
+) {
     val s = size.width / VIEW_WIDTH
     if (s <= 0f) return
     // Everything is laid out in viewbox units; the strokes are sized back to screen pixels, like
     // the browser's non-scaling-stroke.
-    val px = density / s
-    val width = STROKE_DP * px
-    val solid = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val dashed = Stroke(
-        width, cap = StrokeCap.Round, join = StrokeJoin.Round,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_ON_DP * px, DASH_OFF_DP * px)),
-    )
-    val path = Path()
+    painter.strokesFor(density / s)
+    val solid = painter.solid
+    val dashed = painter.dashed
+    val path = painter.path
     scale(s, s, pivot = Offset.Zero) {
         for (shape in shapes) {
             if (shape is FigureShape.Reflection) {

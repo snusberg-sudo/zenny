@@ -69,7 +69,7 @@ class LoupeFigure(value: Double = 36.0) : FigureModel() {
         val glint: Outline,
     )
 
-    private var reach = value
+    private val reach = value
 
     private val cam = Cam(45.0, 0.5, 1.68).apply {
         fit(
@@ -218,12 +218,6 @@ class LoupeFigure(value: Double = 36.0) : FigureModel() {
     override fun leave(now: Double) {
         over = null
         retarget()
-    }
-
-    /** Changes the sweep reach. */
-    fun set(value: Double) {
-        reach = value
-        if (over != null) retarget()
     }
 
     override fun shapes(): List<FigureShape> {

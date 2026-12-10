@@ -44,8 +44,8 @@ fun bezier(x1: Double, y1: Double, x2: Double, y2: Double): (Double) -> Double {
     val cy = 3 * y1
     val by = 3 * (y2 - y1) - cy
     val ay = 1 - cy - by
-    fun bx(u: Double) = ((ax * u + bx) * u + cx) * u
-    fun by(u: Double) = ((ay * u + by) * u + cy) * u
+    fun sampleX(u: Double) = ((ax * u + bx) * u + cx) * u
+    fun sampleY(u: Double) = ((ay * u + by) * u + cy) * u
     fun dx(u: Double) = (3 * ax * u + 2 * bx) * u + cx
     return { t ->
         if (t <= 0) {
@@ -55,22 +55,22 @@ fun bezier(x1: Double, y1: Double, x2: Double, y2: Double): (Double) -> Double {
         } else {
             var u = t
             for (i in 0 until 8) {
-                val e = bx(u) - t
+                val e = sampleX(u) - t
                 if (abs(e) < 1e-5) break
                 val d = dx(u)
                 if (abs(d) < 1e-6) break
                 u -= e / d
             }
-            if (!(u >= 0 && u <= 1) || abs(bx(u) - t) > 1e-4) {
+            if (!(u >= 0 && u <= 1) || abs(sampleX(u) - t) > 1e-4) {
                 var lo = 0.0
                 var hi = 1.0
                 u = t
                 for (i in 0 until 24) {
-                    if (bx(u) < t) lo = u else hi = u
+                    if (sampleX(u) < t) lo = u else hi = u
                     u = (lo + hi) / 2
                 }
             }
-            by(u)
+            sampleY(u)
         }
     }
 }

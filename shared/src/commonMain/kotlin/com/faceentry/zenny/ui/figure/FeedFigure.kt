@@ -87,7 +87,7 @@ class FeedFigure(value: Double = 42.0) : FigureModel() {
         )
     }
 
-    private var maxFeed = value
+    private val maxFeed = value
 
     private val cam = Cam(45.0, 0.5, 2.0)
     private val p: Projector
@@ -112,8 +112,6 @@ class FeedFigure(value: Double = 42.0) : FigureModel() {
     private var dLen = Double.NaN
     private var dArch = Double.NaN
     private var dBtn = Double.NaN
-    private var drawn = false
-
     private var btn: Prism = Prism(emptyList(), emptyList())
     private var statusCenter = Pt(0.0, 0.0)
     private var paper = Paper(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
@@ -159,6 +157,7 @@ class FeedFigure(value: Double = 42.0) : FigureModel() {
         btnR = r
         btnI = i
         bezelDot = Dot(p(64.5, 54.5, BH + 10), 1.0, "dot off")
+        drawAll()
     }
 
     private fun tapered(foot: List<Sample>, top: List<Sample>, inner: List<Sample>, z0: Double, z1: Double) = Prism(
@@ -182,7 +181,6 @@ class FeedFigure(value: Double = 42.0) : FigureModel() {
             paper = paperPaths(l, a)
             rollerCenter = p(PX1 + 1.5, SY + sin(l * 0.25) * 1.3, TH)
         }
-        drawn = true
     }
 
     override fun tick(dt: Double, now: Double): Boolean {
@@ -220,14 +218,7 @@ class FeedFigure(value: Double = 42.0) : FigureModel() {
         retarget()
     }
 
-    /** Changes how far the paper feeds. */
-    fun set(value: Double) {
-        maxFeed = value
-        if (overU != null) retarget()
-    }
-
     override fun shapes(): List<FigureShape> {
-        if (!drawn) return emptyList()
         val out = ArrayList<FigureShape>()
         out.add(reflection)
         out.add(Lines(base.sil, "sil"))

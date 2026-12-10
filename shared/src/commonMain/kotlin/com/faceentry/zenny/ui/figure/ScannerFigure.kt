@@ -46,7 +46,7 @@ class ScannerFigure(value: Double = 20.0) : FigureModel() {
         var right = Prism(emptyList(), emptyList())
     }
 
-    private var sigma = value
+    private val sigma = value
 
     private val cam = Cam(45.0, 0.5, 1.62).apply {
         fit(
@@ -118,12 +118,12 @@ class ScannerFigure(value: Double = 20.0) : FigureModel() {
         drawBar()
     }
 
-    private fun drawItem(it: Item) {
-        val h = jsRound(it.sp.x * 40) / 40
-        if (h == it.drawn) return
-        it.drawn = h
-        it.left = prism(p, front, it.lRing, it.lIn, 0.7, h)
-        it.right = prism(p, front, it.rRing, it.rIn, 0.7, h)
+    private fun drawItem(item: Item) {
+        val h = jsRound(item.sp.x * 40) / 40
+        if (h == item.drawn) return
+        item.drawn = h
+        item.left = prism(p, front, item.lRing, item.lIn, 0.7, h)
+        item.right = prism(p, front, item.rRing, item.rIn, 0.7, h)
     }
 
     private fun drawBar() {
@@ -180,12 +180,6 @@ class ScannerFigure(value: Double = 20.0) : FigureModel() {
     override fun leave(now: Double) {
         overY = null
         retarget()
-    }
-
-    /** Changes the falloff width. */
-    fun set(value: Double) {
-        sigma = value
-        if (overY != null) retarget()
     }
 
     override fun shapes(): List<FigureShape> {

@@ -49,7 +49,7 @@ class PegsFigure(value: Double = 16.0) : FigureModel() {
         val depths = Array<Outline>(SOCK_X.size) { emptyList() }
     }
 
-    private var liftMax = value
+    private val liftMax = value
 
     private val cam = Cam(45.0, 0.5, 1.66).apply {
         fit(
@@ -95,6 +95,8 @@ class PegsFigure(value: Double = 16.0) : FigureModel() {
             val (rr, ri) = rings(RX0, ry0, RX1, ry0 + RW, 3.4, 1.1)
             Rail(ry0 + RW / 2, rr, ri, REST_H[i])
         }
+        for (rl in rails) drawRail(rl, rl.h.to)
+        drawPin(pinY.to, pinZ.to)
     }
 
     private fun drawRail(rl: Rail, h: Double) {
@@ -144,7 +146,7 @@ class PegsFigure(value: Double = 16.0) : FigureModel() {
         return clamp(floor((w.y - Y0 + (STEP - RW) / 2) / STEP), 0.0, (N - 1).toDouble()).toInt()
     }
 
-    private fun retarget(a: Int, immediate: Boolean, now: Double) {
+    private fun retarget(a: Int, now: Double) {
         val from = if (a >= 0) a else if (act >= 0) act else REST_MARK
         act = a
         val active = a >= 0
@@ -156,7 +158,7 @@ class PegsFigure(value: Double = 16.0) : FigureModel() {
                 dist == 1 -> 10 + liftMax * 0.36
                 else -> 7.0
             }
-            val delay = if (immediate) 0.0 else abs(i - from) * STAG
+            val delay = abs(i - from) * STAG
             rl.h.set(target, now, delay)
             rl.hi = i == a
         }
@@ -167,17 +169,11 @@ class PegsFigure(value: Double = 16.0) : FigureModel() {
 
     override fun move(at: Pt, now: Double) {
         val a = hit(at)
-        if (a != act) retarget(a, false, now)
+        if (a != act) retarget(a, now)
     }
 
     override fun leave(now: Double) {
-        if (act != -1) retarget(-1, false, now)
-    }
-
-    /** Changes how far the picked rail lifts. */
-    fun set(value: Double, now: Double) {
-        liftMax = value
-        if (act >= 0) retarget(act, true, now)
+        if (act != -1) retarget(-1, now)
     }
 
     override fun shapes(): List<FigureShape> {
