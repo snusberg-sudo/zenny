@@ -38,3 +38,56 @@ fun parsePath(d: String): Outline =
         }
         Polyline(points, closed)
     }
+
+private fun normal(cls: String): String = cls.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+
+private fun near(a: Double, b: Double, tolerance: Double) = kotlin.math.abs(a - b) <= tolerance
+
+/** Fails unless [actual] draws what [expected] says: same count and order, class, kind and every number within [tolerance]. */
+fun assertShapesMatch(expected: List<FixtureShape>, actual: List<FigureShape>, tolerance: Double = 0.011) {
+    kotlin.test.assertEquals(expected.size, actual.size, "shape count")
+    expected.zip(actual).forEachIndexed { i, (e, a) ->
+        val where = "shape $i (${normal(a.cls)})"
+        fun check(ok: Boolean, what: String) {
+            if (!ok) kotlin.test.fail("$where: $what\n  expected $e\n  actual   $a")
+        }
+        fun nums(vararg pairs: Pair<Double, Double>) {
+            pairs.forEachIndexed { k, (x, y) -> check(near(x, y, tolerance), "number $k is $y, expected $x") }
+        }
+        fun outlines(want: Outline, got: Outline) {
+            check(want.size == got.size, "${got.size} subpaths, expected ${want.size}")
+            want.zip(got).forEachIndexed { s, (w, g) ->
+                check(w.closed == g.closed, "subpath $s closed is ${g.closed}, expected ${w.closed}")
+                check(w.points.size == g.points.size, "subpath $s has ${g.points.size} points, expected ${w.points.size}")
+                w.points.zip(g.points).forEachIndexed { p, (q, r) ->
+                    check(near(q.x, r.x, tolerance) && near(q.y, r.y, tolerance), "subpath $s point $p is $r, expected $q")
+                }
+            }
+        }
+        when (e) {
+            is FixtureShape.Path -> {
+                check(a is FigureShape.Lines, "not a path")
+                check(normal(e.cls) == normal(a.cls), "class ${normal(a.cls)}, expected ${normal(e.cls)}")
+                outlines(e.outline, (a as FigureShape.Lines).outline)
+            }
+            is FixtureShape.Ghost -> {
+                check(a is FigureShape.Reflection, "not a reflection")
+                a as FigureShape.Reflection
+                outlines(e.outline, a.outline)
+                nums(e.y0 to a.y0, e.y1 to a.y1)
+            }
+            is FixtureShape.Circle -> {
+                check(a is FigureShape.Dot, "not a dot")
+                a as FigureShape.Dot
+                check(normal(e.cls) == normal(a.cls), "class ${normal(a.cls)}, expected ${normal(e.cls)}")
+                nums(e.cx to a.center.x, e.cy to a.center.y, e.r to a.r)
+            }
+            is FixtureShape.Ellipse -> {
+                check(a is FigureShape.FlatDot, "not a flat dot")
+                a as FigureShape.FlatDot
+                check(normal(e.cls) == normal(a.cls), "class ${normal(a.cls)}, expected ${normal(e.cls)}")
+                nums(e.cx to a.center.x, e.cy to a.center.y, e.rx to a.rx, e.ry to a.ry)
+            }
+        }
+    }
+}

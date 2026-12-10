@@ -1,0 +1,78 @@
+package com.faceentry.zenny.ui.figure
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+/** The fixture protocol of hairline/fixtures.mjs, in Kotlin. */
+private class Run(kind: FigureKind) {
+    val figure = kind.create()
+    var now = 10000.0
+
+    fun settle() {
+        repeat(180) {
+            now += 1000.0 / 60
+            figure.tick(1.0 / 60, now)
+        }
+    }
+}
+
+private fun pose(kind: FigureKind, name: String): List<FigureShape> {
+    val r = Run(kind)
+    r.settle()
+    if (name == "rest") return r.figure.shapes()
+    if (kind == FigureKind.Pegs) {
+        r.figure.move(Pt(5.0, 5.0), r.now)
+        r.settle()
+        if (name == "off") return r.figure.shapes()
+        r.figure.leave(r.now)
+        r.settle()
+    }
+    for (i in 0..1) {
+        r.figure.move(kind.tour[i], r.now)
+        r.settle()
+        if (name == "at$i") return r.figure.shapes()
+    }
+    r.figure.leave(r.now)
+    r.settle()
+    check(name == "left") { "no pose $name" }
+    return r.figure.shapes()
+}
+
+private fun fixture(kind: FigureKind, name: String) =
+    parseFixture(FigureFixtures.poses["${kind.name.lowercase()}:$name"]!!)
+
+class FiguresTest {
+    @Test
+    fun `pegs matches the JS at rest`() = assertShapesMatch(fixture(FigureKind.Pegs, "rest"), pose(FigureKind.Pegs, "rest"))
+
+    @Test
+    fun `pegs matches the JS at its first stop`() = assertShapesMatch(fixture(FigureKind.Pegs, "at0"), pose(FigureKind.Pegs, "at0"))
+
+    @Test
+    fun `pegs matches the JS at its second stop`() = assertShapesMatch(fixture(FigureKind.Pegs, "at1"), pose(FigureKind.Pegs, "at1"))
+
+    @Test
+    fun `pegs matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Pegs, "left"), pose(FigureKind.Pegs, "left"))
+
+    @Test
+    fun `a point off the board is rest`() {
+        val off = pose(FigureKind.Pegs, "off")
+        assertShapesMatch(fixture(FigureKind.Pegs, "off"), off)
+        assertShapesMatch(parseFixture(FigureFixtures.poses["pegs:rest"]!!), off)
+    }
+
+    @Test
+    fun `pegs stops asking for frames once settled`() {
+        val r = Run(FigureKind.Pegs)
+        r.settle()
+        r.now += 1000.0 / 60
+        assertFalse(r.figure.tick(1.0 / 60, r.now))
+    }
+
+    @Test
+    fun `an unported figure says so`() {
+        val failed = runCatching { FigureKind.Blocks.create() }.exceptionOrNull()
+        assertEquals(true, failed is NotImplementedError)
+    }
+}

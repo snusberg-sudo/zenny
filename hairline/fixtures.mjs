@@ -5,7 +5,7 @@
 //
 // The protocol (the Kotlin tests repeat it exactly), per figure, at the middle of its range:
 //   now = 10000; settle = 180 frames, each `now += 1000 / 60`, then every tick (1 / 60, now).
-//   rest: one settle. Pegs only: off = move([5, 5]) from rest, settle.
+//   rest: one settle. Pegs only: off = move([5, 5]) from rest, settle, capture; then leave() and settle.
 //   for i in 0, 1: move(tour[i]) at the current now, settle, capture at<i>.
 //   leave(), settle, capture left.
 // Run twice, the output is byte-identical. Nothing here is random and no real clock is read.
