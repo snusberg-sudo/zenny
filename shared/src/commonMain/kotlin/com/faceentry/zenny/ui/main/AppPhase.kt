@@ -14,11 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
@@ -50,27 +47,34 @@ class AppViewModel(
     private val _phase = MutableStateFlow<AppPhase>(AppPhase.Starting)
     val phase: StateFlow<AppPhase> = _phase.asStateFlow()
 
-    val showWelcome: StateFlow<Boolean> = combine(phase, settings.welcomed) { current, welcomed ->
-        current is AppPhase.SignedOut && !welcomed
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _showWelcome = MutableStateFlow(false)
+    val showWelcome: StateFlow<Boolean> = _showWelcome.asStateFlow()
 
     private var loading: Job? = null
 
     init {
         viewModelScope.launch {
+            settings.welcomed.collect { welcomed ->
+                _showWelcome.value = _phase.value is AppPhase.SignedOut && !welcomed
+            }
+        }
+        viewModelScope.launch {
             auth.sessionEnded.collect {
                 loading?.cancel()
-                _phase.value = AppPhase.SignedOut(expired = _phase.value != AppPhase.Leaving)
+                setPhase(AppPhase.SignedOut(expired = _phase.value != AppPhase.Leaving))
             }
         }
         viewModelScope.launch {
             val session = auth.hasSession()
             if (_phase.value != AppPhase.Starting) return@launch
-            if (session) load() else _phase.value = AppPhase.SignedOut(expired = false)
+            if (session) load() else setPhase(AppPhase.SignedOut(expired = false))
         }
     }
 
-    fun finishWelcome() = settings.setWelcomed()
+    fun finishWelcome() {
+        settings.setWelcomed()
+        _showWelcome.value = false
+    }
 
     fun onSignedIn() = load()
 
@@ -79,13 +83,19 @@ class AppViewModel(
     fun signOut() {
         if (_phase.value == AppPhase.Leaving) return
         loading?.cancel()
-        _phase.value = AppPhase.Leaving
+        setPhase(AppPhase.Leaving)
         viewModelScope.launch { auth.signOut() }
+    }
+
+    private fun setPhase(next: AppPhase) {
+        // Updated before phase so a fresh start never flashes sign-in before the welcome.
+        _showWelcome.value = next is AppPhase.SignedOut && !settings.welcomed.value
+        _phase.value = next
     }
 
     private fun load() {
         loading?.cancel()
-        _phase.value = AppPhase.Loading
+        setPhase(AppPhase.Loading)
         loading = viewModelScope.launch {
             // Its error is left out: a backend without the route yet must not keep the app closed.
             val rules = async { recurring.refresh() }
@@ -97,9 +107,9 @@ class AppViewModel(
             rules.await()
             if (error == null) {
                 settings.setWelcomed()
-                _phase.value = AppPhase.Ready
+                setPhase(AppPhase.Ready)
             } else {
-                _phase.value = AppPhase.Failed(error.toMessage())
+                setPhase(AppPhase.Failed(error.toMessage()))
             }
         }
     }

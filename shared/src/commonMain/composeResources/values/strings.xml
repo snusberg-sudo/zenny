@@ -236,4 +236,15 @@
     <string name="login_show">Show</string>
     <string name="login_hide">Hide</string>
     <string name="start_retry">Try again</string>
+
+    <!-- Welcome -->
+    <string name="welcome_blocks_title">Every yen is a block</string>
+    <string name="welcome_blocks_body">The more you spend, the bigger it gets, and the same blocks move with you between tabs.</string>
+    <string name="welcome_scan_title">Scan a receipt</string>
+    <string name="welcome_scan_body">The total, date, shop and items fill themselves in. You check them before adding.</string>
+    <string name="welcome_bills_title">Bills wait their turn</string>
+    <string name="welcome_bills_body">Rent, subscriptions and salary sit under Still to come until you mark them paid.</string>
+    <string name="welcome_left_title">See what’s left</string>
+    <string name="welcome_left_body">Home shows what you can still spend before payday.</string>
+    <string name="welcome_page">Page %1$d of %2$d</string>
 </resources>

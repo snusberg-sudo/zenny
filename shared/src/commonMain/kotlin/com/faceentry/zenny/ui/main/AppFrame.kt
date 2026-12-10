@@ -71,6 +71,7 @@ import com.faceentry.zenny.ui.stage.StageState
 import com.faceentry.zenny.ui.theme.ZennyTheme
 import com.faceentry.zenny.ui.theme.focusIn
 import com.faceentry.zenny.ui.transaction.TextAction
+import com.faceentry.zenny.ui.welcome.WelcomePages
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -101,6 +102,7 @@ fun AppFrame() {
     }
     val sign = viewModel { SignInViewModel(container.authRepository, container.settingsRepository) }
     val phase by app.phase.collectAsStateWithLifecycle()
+    val showWelcome by app.showWelcome.collectAsStateWithLifecycle()
     val signState by sign.state.collectAsStateWithLifecycle()
     // Each session gets its own ViewModels: nothing of the last one is left after signing out.
     val stores = viewModel { OverlayStores() }
@@ -115,7 +117,7 @@ fun AppFrame() {
         front.middle = logoPaper(maxWidth.value, maxHeight.value)
 
         LaunchedEffect(front) { front.print() }
-        LaunchedEffect(phase) { front.follow(phase) }
+        LaunchedEffect(phase, showWelcome) { if (!showWelcome) front.follow(phase) }
         LaunchedEffect(signState.submitting) {
             if (signState.submitting) front.printing = true else if (signState.error != null) front.printing = false
         }
@@ -134,59 +136,63 @@ fun AppFrame() {
             }
         }
         if (phase != AppPhase.Ready || !front.open || front.logoShows) {
-            val scroll = rememberScrollState()
-            var slot by remember { mutableStateOf(Offset.Zero) }
-            // Nothing under it can be tapped while the app comes and goes.
-            Box(Modifier.fillMaxSize().then(if (phase == AppPhase.Ready) Modifier else Modifier.pointerInput(Unit) { }), Alignment.TopCenter) {
-                Column(
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                        // The whole height, or the scrolling area would cut off the logo on its way to the middle.
-                        .fillMaxHeight()
-                        .verticalScroll(scroll)
-                        .widthIn(max = 480.dp)
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, top = (this@BoxWithConstraints.maxHeight * .11f).coerceIn(40.dp, 96.dp), bottom = 24.dp)
-                ) {
-                    ReceiptLogo(
-                        printed = { front.print.value },
-                        slot = { front.form.value },
-                        Modifier
-                            .onGloballyPositioned { slot = it.positionInRoot() }
-                            .graphicsLayer {
-                                // From its place above the form to the middle of the window.
-                                val window = this@BoxWithConstraints.constraints
-                                translationX = front.glide.value * ((window.maxWidth - LOGO_WIDTH * density) / 2 - slot.x)
-                                translationY = front.glide.value * ((window.maxHeight - LOGO_HEIGHT * density) / 2 - slot.y)
-                                alpha = front.logo.value
-                            }
-                    )
-                    val signedOut = phase as? AppPhase.SignedOut
-                    if (signedOut != null || front.formShows) {
-                        SignInForm(
-                            sign.email, sign.password, signState,
-                            busy = signState.submitting || signState.signedIn || signedOut == null,
-                            expired = signedOut?.expired == true,
-                            onToggle = sign::togglePasswordVisibility,
-                            onSubmit = {
-                                focus.clearFocus()
-                                sign.submit()
-                            },
-                            Modifier.focusIn(10f) { front.form.value }
-                        )
-                    }
-                }
-                (phase as? AppPhase.Failed)?.let { failed ->
+            if (showWelcome) {
+                WelcomePages(onDone = app::finishWelcome)
+            } else {
+                val scroll = rememberScrollState()
+                var slot by remember { mutableStateOf(Offset.Zero) }
+                // Nothing under it can be tapped while the app comes and goes.
+                Box(Modifier.fillMaxSize().then(if (phase == AppPhase.Ready) Modifier else Modifier.pointerInput(Unit) { }), Alignment.TopCenter) {
                     Column(
-                        Modifier.padding(start = 40.dp, end = 40.dp, top = this@BoxWithConstraints.maxHeight / 2 + 68.dp).widthIn(max = 400.dp),
-                        Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                            // The whole height, or the scrolling area would cut off the logo on its way to the middle.
+                            .fillMaxHeight()
+                            .verticalScroll(scroll)
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = (this@BoxWithConstraints.maxHeight * .11f).coerceIn(40.dp, 96.dp), bottom = 24.dp)
                     ) {
-                        Text(
-                            stringResource(failed.message).withJapaneseLineBreaks(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            colors.ink, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium
+                        ReceiptLogo(
+                            printed = { front.print.value },
+                            slot = { front.form.value },
+                            Modifier
+                                .onGloballyPositioned { slot = it.positionInRoot() }
+                                .graphicsLayer {
+                                    // From its place above the form to the middle of the window.
+                                    val window = this@BoxWithConstraints.constraints
+                                    translationX = front.glide.value * ((window.maxWidth - LOGO_WIDTH * density) / 2 - slot.x)
+                                    translationY = front.glide.value * ((window.maxHeight - LOGO_HEIGHT * density) / 2 - slot.y)
+                                    alpha = front.logo.value
+                                }
                         )
-                        QuietButton(stringResource(Res.string.start_retry), app::retry)
-                        TextAction(stringResource(Res.string.settings_sign_out), app::signOut)
+                        val signedOut = phase as? AppPhase.SignedOut
+                        if (signedOut != null || front.formShows) {
+                            SignInForm(
+                                sign.email, sign.password, signState,
+                                busy = signState.submitting || signState.signedIn || signedOut == null,
+                                expired = signedOut?.expired == true,
+                                onToggle = sign::togglePasswordVisibility,
+                                onSubmit = {
+                                    focus.clearFocus()
+                                    sign.submit()
+                                },
+                                Modifier.focusIn(10f) { front.form.value }
+                            )
+                        }
+                    }
+                    (phase as? AppPhase.Failed)?.let { failed ->
+                        Column(
+                            Modifier.padding(start = 40.dp, end = 40.dp, top = this@BoxWithConstraints.maxHeight / 2 + 68.dp).widthIn(max = 400.dp),
+                            Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                stringResource(failed.message).withJapaneseLineBreaks(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                colors.ink, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium
+                            )
+                            QuietButton(stringResource(Res.string.start_retry), app::retry)
+                            TextAction(stringResource(Res.string.settings_sign_out), app::signOut)
+                        }
                     }
                 }
             }

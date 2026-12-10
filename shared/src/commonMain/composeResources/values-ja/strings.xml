@@ -237,4 +237,15 @@
     <string name="login_show">表示</string>
     <string name="login_hide">隠す</string>
     <string name="start_retry">もう一度試す</string>
+
+    <!-- Welcome -->
+    <string name="welcome_blocks_title">使ったお金はブロックに</string>
+    <string name="welcome_blocks_body">使うほど大きくなり、タブを移っても同じブロックがついてきます。</string>
+    <string name="welcome_scan_title">レシートを読み取る</string>
+    <string name="welcome_scan_body">合計、日付、お店、品目が自動で入ります。追加する前に確認できます。</string>
+    <string name="welcome_bills_title">支払いは順番に</string>
+    <string name="welcome_bills_body">家賃やサブスク、給料は、支払い済みにするまで「支払い予定」に並びます。</string>
+    <string name="welcome_left_title">残りがわかる</string>
+    <string name="welcome_left_body">ホームに、給料日までに使える残りが出ます。</string>
+    <string name="welcome_page">%2$dページ中%1$dページ目</string>
 </resources>

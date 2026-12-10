@@ -71,28 +71,26 @@ fun HairlineFigure(kind: FigureKind, modifier: Modifier = Modifier, drive: Figur
     val unseen = drive is FigureDrive.Unseen
     LaunchedEffect(live, unseen, reduced) { live.run({ currentDrive }) { frame.intValue++ } }
 
-    val touch = if (drive is FigureDrive.Touch) {
-        Modifier.pointerInput(live) {
-            awaitPointerEventScope {
-                while (true) {
-                    // Watching, never consuming: a list around the figure still scrolls.
-                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull() ?: continue
-                    val unit = (VIEW_WIDTH / size.width).toDouble()
-                    val at = Pt(change.position.x * unit, change.position.y * unit)
-                    val now = live.now()
-                    if (change.pressed) {
-                        if (change.previousPressed) live.runner.move(at, now) else live.runner.down(at, now)
-                    } else if (change.previousPressed) {
-                        live.runner.up(now)
-                    } else {
-                        continue
-                    }
-                    live.wake.trySend(Unit)
+    val touch = Modifier.pointerInput(live) {
+        awaitPointerEventScope {
+            while (true) {
+                // Watching, never consuming: a list or pager around the figure still scrolls.
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull() ?: continue
+                if (live.unseenActive) continue
+                val unit = (VIEW_WIDTH / size.width).toDouble()
+                val at = Pt(change.position.x * unit, change.position.y * unit)
+                val now = live.now()
+                if (change.pressed) {
+                    if (change.previousPressed) live.runner.move(at, now) else live.runner.down(at, now)
+                } else if (change.previousPressed) {
+                    live.runner.up(now)
+                } else {
+                    continue
                 }
+                live.touched = true
+                live.wake.trySend(Unit)
             }
         }
-    } else {
-        Modifier
     }
 
     Box(
@@ -125,6 +123,8 @@ private class LiveFigure(kind: FigureKind) {
 
     // Whether the last unseen poll found a point; kept here so it survives the loop being restarted.
     private var unseenPoint: Pt? = null
+    val unseenActive: Boolean get() = unseenPoint != null
+    var touched = false
 
     /**
      * Frames while something moves, then waits for a touch. An [FigureDrive.Unseen] drive is asked every
@@ -139,10 +139,13 @@ private class LiveFigure(kind: FigureKind) {
                 var changed = false
                 var moving = false
                 var watching = false
+                var hadTouch = false
                 withFrameNanos {
                     val now = now()
                     val dt = ((now - last) / 1000).coerceIn(0.0, MAX_DT)
                     last = now
+                    hadTouch = touched
+                    touched = false
                     val d = drive()
                     if (d is FigureDrive.Unseen) {
                         watching = true
@@ -150,12 +153,14 @@ private class LiveFigure(kind: FigureKind) {
                         if (at != null) runner.move(at, now) else if (unseenPoint != null) runner.up(now)
                         changed = at != unseenPoint
                         unseenPoint = at
+                    } else {
+                        unseenPoint = null
                     }
                     moving = runner.step(dt, now)
                 }
                 busy = moving || watching
                 // The frame that settles still has to be drawn, so the one after a moving frame paints too.
-                if (moving || movedBefore || changed || !watching) repaint()
+                if (moving || movedBefore || changed || hadTouch || !watching) repaint()
                 movedBefore = moving
             }
             wake.receive()
