@@ -42,6 +42,8 @@ shared/src/
 │   ├── di/              AppContainer, LocalAppContainer
 │   ├── ui/theme/        Graphite (the palette), Type, Motion, Blur, AppLocale, ReducedMotion
 │   ├── ui/stage/        the moving blocks
+│   ├── ui/figure/       Hairline port: engine, six figures, HairlineFigure; fixtures from `node hairline/fixtures.mjs`; MIT notice in `Iso.kt` and `hairline/LICENSE`
+│   ├── ui/welcome/      first-run welcome pages driven by pager swipe
 │   ├── ui/main/         AppFrame (sign-in ↔ app), the four tabs, overlays
 │   ├── ui/components/   pieces more than one screen uses
 │   └── ui/<feature>/    Screen + ViewModel + Route, one package per feature
@@ -142,7 +144,7 @@ the content below it throws away the open tab.
 There is no navigation library. Three layers, bottom to top:
 
 - **`AppFrame`** shows sign-in, the waiting logo or the app, by `AppPhase` (Starting, SignedOut, Loading, Failed, Ready,
-  Leaving). The logo prints while loading and the blocks burst out of it; signing out gathers them back. Each session gets its
+  Leaving). The welcome shows while signed out until finished or the app has been Ready (`SettingsRepository.welcomed`). The logo prints while loading and the blocks burst out of it; signing out gathers them back. Each session gets its
   own ViewModel store, cleared when it ends. The logo is skipped when loading takes under 0.3 s.
 - **The tabs** (`MainScreen`, `MainViewModel`) are plain state. Each is a `…Scene`: a pure function from state to a layout of
   blocks and labels. Scenes have tests.
@@ -178,7 +180,7 @@ to the real app: judge smoothness there, never in a debug build.
 Everything is in `shared/src/commonTest` so one suite runs on the JVM (`:shared:testAndroidHostTest`) and on the
 iOS simulator (`:shared:iosSimulatorArm64Test`). It covers mappers, the HTTP client's real
 plugin pipeline, all repositories, every ViewModel, undo, the sample server, the CSV, the payday sum, the recurring schedule, the
-block stage (packing, planning, springs, engine), the scenes, dates, Japanese line breaks and the receipt reader.
+block stage (packing, planning, springs, engine), the Hairline figure engine and per-figure JS fixtures (`hairline/*.js` stays the source; regenerate fixtures with `node hairline/fixtures.mjs`), the scenes, dates, Japanese line breaks and the receipt reader.
 
 - **No mocks of our own classes.** `testing/TestHttp.kt` builds the production client with a Ktor `MockEngine`
   (`ZennyHttpClient.create(engine = …)`), so tests exercise the real Accept/bearer/401/retry behaviour. Use

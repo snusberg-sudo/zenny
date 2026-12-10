@@ -12,7 +12,8 @@ import org.junit.runner.RunWith
 
 /**
  * Startup, signing in and the four tabs, on the release build with sample data. The texts are the English strings
- * (login_email, login_password, login_action_btn, tab_*, action_add_transaction): run it on a device set to English.
+ * (welcome_blocks_title, login_email, login_password, login_action_btn, tab_*, action_add_transaction): run it on a
+ * device set to English.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -36,14 +37,24 @@ class BaselineProfileGenerator {
 }
 
 /**
- * The token outlives a run, so only the first iteration is asked. The form comes in after the logo, so this waits for
- * whichever shows first. Sample data takes any password but "wrongpass".
+ * The token outlives a run, so only the first iteration is asked. The welcome shows once on a fresh install, or the form
+ * comes in after the logo, so this waits for whichever shows first. Sample data takes any password but "wrongpass".
  */
 private fun MacrobenchmarkScope.signInIfAsked() {
     val tabs = By.text("Activity")
     val form = By.desc("Email")
+    val welcome = By.text("Every yen is a block")
     val deadline = System.currentTimeMillis() + 15_000
-    while (!device.hasObject(tabs) && !device.hasObject(form) && System.currentTimeMillis() < deadline) Thread.sleep(200)
+    while (
+        !device.hasObject(tabs) &&
+        !device.hasObject(form) &&
+        !device.hasObject(welcome) &&
+        System.currentTimeMillis() < deadline
+    ) Thread.sleep(200)
+    if (device.hasObject(welcome)) {
+        device.findObject(By.text("Sign in"))?.click()
+        check(device.wait(Until.hasObject(form), 10_000)) { "The sign-in form never appeared" }
+    }
     device.findObject(form)?.let {
         // Typed like a person: setText doesn't reach the Compose field's editable node. Keys sent before the field has
         // focus are lost, and the password needs 8 characters, so it waits and leaves room to spare.
