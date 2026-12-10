@@ -1,7 +1,6 @@
 package com.faceentry.zenny.ui.figure
 
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /** The fixture protocol of hairline/fixtures.mjs, in Kotlin. */
@@ -9,8 +8,8 @@ private class Run(kind: FigureKind) {
     val figure = kind.create()
     var now = 10000.0
 
-    fun settle() {
-        repeat(180) {
+    fun settle(frames: Int = 180) {
+        repeat(frames) {
             now += 1000.0 / 60
             figure.tick(1.0 / 60, now)
         }
@@ -119,8 +118,25 @@ class FiguresTest {
     }
 
     @Test
-    fun `an unported figure says so`() {
-        val failed = runCatching { FigureKind.Gates.create() }.exceptionOrNull()
-        assertEquals(true, failed is NotImplementedError)
+    fun `gates matches the JS at rest`() = assertShapesMatch(fixture(FigureKind.Gates, "rest"), pose(FigureKind.Gates, "rest"))
+
+    @Test
+    fun `gates matches the JS at its first stop`() = assertShapesMatch(fixture(FigureKind.Gates, "at0"), pose(FigureKind.Gates, "at0"))
+
+    @Test
+    fun `gates matches the JS at its second stop`() = assertShapesMatch(fixture(FigureKind.Gates, "at1"), pose(FigureKind.Gates, "at1"))
+
+    @Test
+    fun `gates matches the JS after the pointer leaves`() = assertShapesMatch(fixture(FigureKind.Gates, "left"), pose(FigureKind.Gates, "left"))
+
+    @Test
+    fun `every figure settles`() {
+        for (kind in FigureKind.entries) {
+            val r = Run(kind)
+            r.figure.move(kind.tour[0], r.now)
+            r.settle(600)
+            r.now += 1000.0 / 60
+            assertFalse(r.figure.tick(1.0 / 60, r.now), "${kind.name} still moving")
+        }
     }
 }

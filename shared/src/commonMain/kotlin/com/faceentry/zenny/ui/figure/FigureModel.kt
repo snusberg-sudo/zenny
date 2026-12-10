@@ -71,7 +71,7 @@ enum class FigureKind(val tour: List<Pt>) {
         Feed -> FeedFigure()
         Loupe -> LoupeFigure()
         Scanner -> ScannerFigure()
-        else -> throw NotImplementedError("The $name figure is not ported yet")
+        Gates -> GatesFigure()
     }
 }
 
