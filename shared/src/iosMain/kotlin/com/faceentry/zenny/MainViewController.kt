@@ -24,7 +24,9 @@ private fun baseUrl(): String =
 @OptIn(ExperimentalNativeApi::class)
 private val config = ZennyConfig(
     baseUrl = baseUrl(),
-    enableLogging = Platform.isDebugBinary
+    enableLogging = Platform.isDebugBinary,
+    // ZENNY_SAMPLE_DATA: on in the Debug and Preview configurations, off in Release.
+    sampleData = NSBundle.mainBundle.objectForInfoDictionaryKey("ZennySampleData") == "YES"
 )
 
 fun MainViewController(): UIViewController {
@@ -33,11 +35,13 @@ fun MainViewController(): UIViewController {
         val container = remember { AppContainer(config, KeychainTokenStore(), UserDefaultsStore()) }
         App(
             container = container,
-            // Pins the status bar and system UI to the in-app theme instead of the phone's.
-            onDarkThemeChange = { dark ->
-                controller.overrideUserInterfaceStyle =
-                    if (dark) UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                    else UIUserInterfaceStyle.UIUserInterfaceStyleLight
+            // Pins the status bar and system UI to the in-app theme. On Auto nothing may be pinned: Compose reads the phone's theme from here.
+            onThemeChange = { dark, follows ->
+                controller.overrideUserInterfaceStyle = when {
+                    follows -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+                    dark -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+                    else -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+                }
             }
         )
     }

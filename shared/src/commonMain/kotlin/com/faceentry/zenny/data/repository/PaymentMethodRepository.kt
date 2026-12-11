@@ -8,33 +8,15 @@ import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyApi
 import com.faceentry.zenny.data.remote.dto.CreatePaymentMethodDto
 import com.faceentry.zenny.data.remote.map
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 class PaymentMethodRepository(private val api: ZennyApi) {
-    private val cache = MutableStateFlow<List<PaymentMethod>>(emptyList())
-    val paymentMethods: StateFlow<List<PaymentMethod>> = cache.asStateFlow()
+    private val list = ServerList(PaymentMethod::id) { api.paymentMethods().map { it.toDomain() } }
+    val paymentMethods: StateFlow<List<PaymentMethod>> = list.items
 
-    private val refreshLock = Mutex()
-    private var loaded = false
+    suspend fun refresh(force: Boolean = false): ApiResult<Unit> = list.refresh(force)
 
-    suspend fun refresh(force: Boolean = false): ApiResult<Unit> = refreshLock.withLock {
-        if (loaded && !force) return@withLock ApiResult.Success(Unit)
-
-        api.paymentMethods().map { dtos ->
-            cache.value = dtos.toDomain()
-            loaded = true
-        }
-    }
-
-    suspend fun clear() = refreshLock.withLock {
-        cache.value = emptyList()
-        loaded = false
-    }
+    fun clear() = list.clear()
 
     suspend fun create(name: String, type: PaymentType, note: String?, makeDefault: Boolean): ApiResult<PaymentMethod> =
         api.createPaymentMethod(
@@ -45,18 +27,21 @@ class PaymentMethodRepository(private val api: ZennyApi) {
                 isDefault = true.takeIf { makeDefault }
             )
         ).map { dto ->
-            dto.toDomain().also { created -> cache.update { (it + created).withSingleDefault(created) } }
+            dto.toDomain().also { created ->
+                list.add(created)
+                list.write { it.withSingleDefault(created) }
+            }
         }
 
     suspend fun update(id: String, name: String, type: PaymentType, note: String?, makeDefault: Boolean): ApiResult<Unit> {
-        val before = cache.value.firstOrNull { it.id == id }
+        val before = list.all.firstOrNull { it.id == id }
             ?: return ApiResult.Success(Unit)
         val after = before.copy(name = name, type = type, note = note, isDefault = before.isDefault || makeDefault)
         if (after == before) return ApiResult.Success(Unit)
 
         return api.updatePaymentMethod(id, after.toUpdateDto(before)).map { dto ->
             val updated = dto.toDomain()
-            cache.update { list -> list.map { if (it.id == id) updated else it }.withSingleDefault(updated) }
+            list.write { all -> all.map { if (it.id == id) updated else it }.withSingleDefault(updated) }
         }
     }
 

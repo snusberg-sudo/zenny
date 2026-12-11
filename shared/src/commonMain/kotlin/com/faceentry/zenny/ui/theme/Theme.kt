@@ -11,75 +11,66 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 
-val LocalZennyColors = staticCompositionLocalOf { zennyLightColors() }
+val LocalGraphite = staticCompositionLocalOf { Graphite.light }
+val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalBlur = staticCompositionLocalOf { true }
 
 object ZennyTheme {
-    val colors: ZennyColors
-        @Composable @ReadOnlyComposable get() = LocalZennyColors.current
-    val shapes get() = ZennyShapes
-    val spacing get() = ZennySpacing
-    val elevation get() = ZennyElevation
+    val graphite: GraphiteColors
+        @Composable @ReadOnlyComposable get() = LocalGraphite.current
+
+    /** The phone asks for less motion, or Animations is off in Settings: things jump to their place instead of moving there. */
+    val reducedMotion: Boolean
+        @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
+
+    /** See [canBlur]. */
+    val blur: Boolean
+        @Composable @ReadOnlyComposable get() = LocalBlur.current
 }
+
+/** Either one is enough: the phone asking for less motion wins over Animations being on. */
+internal fun reduceMotion(phoneAsks: Boolean, animations: Boolean): Boolean = phoneAsks || !animations
 
 @Composable
 fun ZennyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: ZennyAccent = ZennyAccent.Teal,
     fontFamily: FontFamily = ZennyTypography.getFontFamily(),
+    animations: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colors = remember(darkTheme, accent) {
-        if (darkTheme) zennyDarkColors(accent) else zennyLightColors(accent)
-    }
+    val graphite = if (darkTheme) Graphite.dark else Graphite.light
     val typography = remember(fontFamily) { ZennyTypography.build(fontFamily) }
 
-    val material = if (darkTheme) {
-        darkColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer,
-            onPrimaryContainer = colors.onPrimaryContainer,
-            background = colors.background,
-            onBackground = colors.onSurface,
-            surface = colors.surface,
-            onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceVariant,
-            onSurfaceVariant = colors.onSurfaceVariant,
-            outline = colors.outline,
-            outlineVariant = colors.outline,
-            error = colors.error,
-            onError = colors.onError,
-            scrim = colors.scrim,
-            inverseSurface = colors.inverseSurface,
-            inverseOnSurface = colors.inverseOnSurface
-        )
-    } else {
-        lightColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer,
-            onPrimaryContainer = colors.onPrimaryContainer,
-            background = colors.background,
-            onBackground = colors.onSurface,
-            surface = colors.surface,
-            onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceVariant,
-            onSurfaceVariant = colors.onSurfaceVariant,
-            outline = colors.outline,
-            outlineVariant = colors.outline,
-            error = colors.error,
-            onError = colors.onError,
-            scrim = colors.scrim,
-            inverseSurface = colors.inverseSurface,
-            inverseOnSurface = colors.inverseOnSurface
-        )
-    }
+    // For Material's own pieces, such as the date picker and text menus.
+    val material = (if (darkTheme) darkColorScheme() else lightColorScheme()).copy(
+        primary = graphite.ink,
+        onPrimary = graphite.paper,
+        primaryContainer = graphite.tile,
+        onPrimaryContainer = graphite.ink,
+        background = graphite.paper,
+        onBackground = graphite.ink,
+        surface = graphite.paper,
+        onSurface = graphite.ink,
+        surfaceVariant = graphite.tile,
+        onSurfaceVariant = graphite.soft,
+        outline = graphite.line,
+        outlineVariant = graphite.line,
+        error = graphite.ink,
+        onError = graphite.paper,
+        scrim = graphite.dim,
+        inverseSurface = graphite.ink,
+        inverseOnSurface = graphite.paper
+    )
 
-    CompositionLocalProvider(LocalZennyColors provides colors) {
+    CompositionLocalProvider(
+        LocalGraphite provides graphite,
+        LocalReducedMotion provides reduceMotion(prefersReducedMotion(), animations),
+        LocalBlur provides canBlur()
+    ) {
         MaterialTheme(
             colorScheme = material,
             typography = typography,
-            shapes = ZennyShapes.material,
+            shapes = ZennyShapes,
             content = content
         )
     }

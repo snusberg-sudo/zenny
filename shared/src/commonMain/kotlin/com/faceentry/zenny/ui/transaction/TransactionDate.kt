@@ -37,7 +37,7 @@ fun TransactionDatePicker(
     /** A transaction has already happened, so by default the future is off limits; a schedule needs it. */
     allowFuture: Boolean = false
 ) {
-    val colors = ZennyTheme.colors
+    val colors = ZennyTheme.graphite
     val todayMillis = today.toPickerMillis()
     val pickerState = rememberDatePickerState(
         initialSelectedDateMillis = selected.toPickerMillis(),
@@ -47,11 +47,11 @@ fun TransactionDatePicker(
         }
     )
     val pickerColors = DatePickerDefaults.colors(
-        containerColor = colors.surface,
-        selectedDayContainerColor = colors.primary,
-        selectedDayContentColor = colors.onPrimary,
-        todayDateBorderColor = colors.primary,
-        todayContentColor = colors.primary
+        containerColor = colors.paper,
+        selectedDayContainerColor = colors.ink,
+        selectedDayContentColor = colors.paper,
+        todayDateBorderColor = colors.ink,
+        todayContentColor = colors.ink
     )
 
     DatePickerDialog(
@@ -59,12 +59,12 @@ fun TransactionDatePicker(
         colors = pickerColors,
         confirmButton = {
             TextButton(onClick = { pickerState.selectedDateMillis?.let { onPick(it.pickerMillisToDate()) } ?: onDismiss() }) {
-                Text(stringResource(Res.string.action_ok), color = colors.primary, fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(Res.string.action_ok), color = colors.ink, fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.action_cancel), color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.action_cancel), color = colors.soft, fontWeight = FontWeight.Bold)
             }
         }
     ) {

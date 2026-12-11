@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.ZennyError
 import com.faceentry.zenny.data.repository.AuthRepository
+import com.faceentry.zenny.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +29,8 @@ enum class SignInField { Email, Password }
 
 @Immutable
 data class SignInError(
-    val field: SignInField,
+    /** `null` when it is about neither: shown above the button. */
+    val field: SignInField?,
     val message: StringResource
 )
 
@@ -41,7 +43,8 @@ data class SignInUiState(
 )
 
 class SignInViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val settings: SettingsRepository
 ) : ViewModel() {
     val email = TextFieldState()
     val password = TextFieldState()
@@ -78,8 +81,10 @@ class SignInViewModel(
         _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
             when (val result = authRepository.signIn(emailText, passwordText)) {
-                is ApiResult.Success ->
+                is ApiResult.Success -> {
+                    settings.setAccountEmail(emailText)
                     _state.update { it.copy(submitting = false, signedIn = true) }
+                }
                 is ApiResult.Failure -> {
                     _state.update { it.copy(submitting = false, error = result.error.toSignInError()) }
                 }
@@ -107,7 +112,7 @@ class SignInViewModel(
 }
 
 private fun ZennyError.toSignInError() = SignInError(
-    field = SignInField.Password,
+    field = null,
     message = when (this) {
         ZennyError.Unauthorized -> Res.string.login_err_credentials
         ZennyError.Offline -> Res.string.err_offline

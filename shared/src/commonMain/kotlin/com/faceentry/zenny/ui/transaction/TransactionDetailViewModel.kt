@@ -3,6 +3,7 @@ package com.faceentry.zenny.ui.transaction
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.Transaction
 import com.faceentry.zenny.data.domain.PaymentMethod
@@ -12,6 +13,7 @@ import com.faceentry.zenny.data.remote.toMessage
 import com.faceentry.zenny.data.repository.CategoryRepository
 import com.faceentry.zenny.data.repository.TransactionRepository
 import com.faceentry.zenny.data.repository.PaymentMethodRepository
+import com.faceentry.zenny.ui.components.groupedDigits
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.main_deleted
 import zenny.shared.generated.resources.transaction_not_found
 
 @Immutable
@@ -33,9 +36,6 @@ data class TransactionDetailUiState(
     val loading: Boolean = false,
     /** The transaction couldn't be shown: the load failed, or it no longer exists. */
     val error: StringResource? = null,
-    val confirmingDelete: Boolean = false,
-    val deleting: Boolean = false,
-    val deleteError: StringResource? = null,
     /** One-shot: the route leaves the screen and calls [TransactionDetailViewModel.onDeletedHandled]. */
     val deleted: Boolean = false
 )
@@ -44,9 +44,10 @@ class TransactionDetailViewModel(
     private val id: String,
     private val transactions: TransactionRepository,
     private val categories: CategoryRepository,
-    private val paymentMethods: PaymentMethodRepository
+    private val paymentMethods: PaymentMethodRepository,
+    private val undo: UndoCenter
 ) : ViewModel() {
-    /** Set once the delete succeeds; unlike `deleted` it is never reset. */
+    /** Set once it is deleted; unlike `deleted` it is never reset. */
     private var removed = false
 
     private val _state = MutableStateFlow(TransactionDetailUiState().rebuilt())
@@ -83,27 +84,21 @@ class TransactionDetailViewModel(
         }
     }
 
-    fun requestDelete() = _state.update { it.copy(confirmingDelete = true, deleteError = null) }
+    /** Gone from every screen at once; the server is told when undo runs out. */
+    fun delete() {
+        val entry = _state.value.transaction ?: return
+        if (removed) return
 
-    fun dismissDelete() = _state.update { it.copy(confirmingDelete = false) }
-
-    fun confirmDelete() {
-        val current = _state.value
-        if (current.deleting || current.deleted || current.transaction == null) return
-
-        _state.update { it.copy(confirmingDelete = false, deleting = true, deleteError = null) }
-        viewModelScope.launch {
-            val result = transactions.delete(id)
-            _state.update {
-                when (result) {
-                    is ApiResult.Success -> {
-                        removed = true
-                        it.copy(deleting = false, deleted = true)
-                    }
-                    is ApiResult.Failure -> it.copy(deleting = false, deleteError = result.error.toMessage())
-                }
-            }
-        }
+        removed = true
+        val name = entry.counterparty ?: entry.memo ?: _state.value.category?.name ?: "¥${entry.amountYen.groupedDigits()}"
+        transactions.hide(id)
+        undo.offer(
+            Res.string.main_deleted,
+            listOf(name),
+            undo = { transactions.unhide(id); ApiResult.Success(Unit) },
+            commit = { transactions.commitDelete(id) }
+        )
+        _state.update { it.copy(deleted = true) }
     }
 
     fun onDeletedHandled() = _state.update { it.copy(deleted = false) }
@@ -111,7 +106,7 @@ class TransactionDetailViewModel(
     private fun TransactionDetailUiState.rebuilt(): TransactionDetailUiState {
         // Once deleted it leaves the cache; keep showing it while the screen animates away.
         val found = transactions.transactions.value.firstOrNull { it.id == id }
-            ?: transaction.takeIf { deleting || removed }
+            ?: transaction.takeIf { removed }
         return copy(
             transaction = found,
             category = found?.let { e -> categories.categories.value.firstOrNull { it.id == e.categoryId } },

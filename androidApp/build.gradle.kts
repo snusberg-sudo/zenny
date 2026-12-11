@@ -1,8 +1,10 @@
+import com.android.build.api.variant.BuildConfigField
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.baselineprofile)
 }
 
 kotlin {
@@ -14,8 +16,10 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    // Installs the Baseline Profile on a sideloaded APK; Play would do it for an app from the store.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
-    implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
 
@@ -41,6 +45,7 @@ android {
             val releaseBaseUrl = providers.gradleProperty("zenny.releaseBaseUrl")
                 .orElse("https://api.zenny.example/").get()
             buildConfigField("String", "BASE_URL", "\"$releaseBaseUrl\"")
+            buildConfigField("boolean", "SAMPLE_DATA", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -51,6 +56,17 @@ android {
 
         debug {
             buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/\"")
+            // -Pzenny.sampleData=false talks to the local backend instead.
+            buildConfigField("boolean", "SAMPLE_DATA", providers.gradleProperty("zenny.sampleData").getOrElse("true"))
+        }
+
+        // "Zenny Preview": sample data at release speed, installed next to the real app.
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            buildConfigField("boolean", "SAMPLE_DATA", "true")
         }
     }
     compileOptions {
@@ -60,5 +76,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // One profile, generated from release (:androidApp:generateReleaseBaselineProfile), shipped by Preview too.
+    sourceSets.getByName("preview").baselineProfiles.srcDir("src/release/generated/baselineProfiles")
+}
+
+baselineProfile {
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+}
+
+// The plugin's profiling builds of release never ship. They answer from SampleServer so the journey can sign in
+// without a backend; release itself keeps SAMPLE_DATA=false.
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")) {
+            variant.buildConfigFields?.put("SAMPLE_DATA", BuildConfigField("boolean", "true", "Baseline Profile journey"))
+        }
     }
 }

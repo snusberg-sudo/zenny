@@ -33,17 +33,10 @@ kotlin {
        withHostTest {
            isIncludeAndroidResources = true
        }
-       withDeviceTestBuilder {
-           sourceSetTreeName = "test"
-       }.configure {
-           instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-       }
     }
     
     sourceSets {
         androidMain.dependencies {
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.activity.compose)
             // Receipt scanning: Play Services' document scanner, and the Japanese text model bundled in the APK.
@@ -59,9 +52,8 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.androidx.lifecycle.viewmodelNavigation3)
-            implementation(libs.androidx.navigation3.ui)
-            implementation(libs.androidx.navigation3.runtime)
+            implementation(libs.androidx.navigationevent.compose)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.core)
@@ -69,11 +61,12 @@ kotlin {
             implementation(libs.ktor.serialization.json)
             implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.logging)
+            // Serves SampleServer's made-up data in debug and Preview builds.
+            implementation(libs.ktor.client.mock)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
@@ -81,6 +74,8 @@ kotlin {
     }
 }
 
+// Debug-only tooling for IDE previews. Never `implementation` in androidMain: that ships ui-tooling and its exported
+// PreviewActivity in the release APK (CI checks).
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }

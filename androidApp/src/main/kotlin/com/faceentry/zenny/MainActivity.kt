@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as ZennyApplication).container
         setContent {
-            App(container, onDarkThemeChange = ::applySystemBars)
+            App(container, onThemeChange = { dark, _ -> applySystemBars(dark) })
         }
     }
 

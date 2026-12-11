@@ -7,6 +7,7 @@ import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.manrope_variable
@@ -17,7 +18,9 @@ object ZennyTypography {
     fun getFontFamily(): FontFamily {
         val zennyWeights = listOf(
             FontWeight.Normal,
+            FontWeight.Medium,
             FontWeight.SemiBold,
+            FontWeight(650),
             FontWeight.Bold,
             FontWeight.ExtraBold
         )
@@ -36,24 +39,39 @@ object ZennyTypography {
     }
 
     /** Plain function so callers can `remember` the result; [getFontFamily] is the composable part. */
-    fun build(family: FontFamily): Typography = Typography(
-        // Hero money amount — Home / Stats
-        displayLarge = TextStyle(fontFamily = family, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp),
-        displayMedium = TextStyle(fontFamily = family, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
-        // Screen titles ("Welcome back")
-        headlineLarge = TextStyle(fontFamily = family, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
-        headlineMedium = TextStyle(fontFamily = family, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp),
-        headlineSmall = TextStyle(fontFamily = family, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold),
-        // List row titles
-        titleMedium = TextStyle(fontFamily = family, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
-        titleSmall = TextStyle(fontFamily = family, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold),
-        bodyLarge = TextStyle(fontFamily = family, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-        bodyMedium = TextStyle(fontFamily = family, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold),
-        bodySmall = TextStyle(fontFamily = family, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold),
-        // Buttons & chips
-        labelLarge = TextStyle(fontFamily = family, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold),
-        labelMedium = TextStyle(fontFamily = family, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold),
-        // Section captions: "YOUR DATA", "EMAIL"
-        labelSmall = TextStyle(fontFamily = family, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
-    )
+    fun build(family: FontFamily): Typography {
+        fun style(size: Double, line: Double, weight: Int, tracking: Double = 0.0) = TextStyle(
+            fontFamily = family,
+            fontSize = size.sp,
+            lineHeight = line.sp,
+            fontWeight = FontWeight(weight),
+            letterSpacing = tracking.em,
+            // Digits of one width, so amounts line up and rolling ones don't wobble.
+            fontFeatureSettings = "tnum"
+        )
+        return Typography(
+            // The month's total, and any amount a screen is about
+            displayLarge = style(46.0, 50.6, 700, -0.045),
+            displayMedium = style(34.0, 38.0, 700, -0.04),
+            // Sign-in
+            headlineLarge = style(28.0, 34.0, 700, -0.025),
+            // Titles of settings pages
+            headlineMedium = style(26.0, 32.5, 700, -0.02),
+            headlineSmall = style(18.0, 24.0, 700),
+            // The month above the tabs
+            titleLarge = style(17.0, 24.0, 700),
+            // Rows
+            titleMedium = style(15.0, 21.0, 600),
+            titleSmall = style(14.0, 19.0, 600),
+            bodyLarge = style(15.0, 21.0, 500),
+            bodyMedium = style(14.0, 19.6, 500),
+            bodySmall = style(13.0, 18.2, 500),
+            // Main buttons
+            labelLarge = style(16.0, 22.0, 700),
+            // Chips and segments
+            labelMedium = style(14.0, 19.0, 600),
+            // Tabs
+            labelSmall = style(12.0, 16.0, 600)
+        )
+    }
 }

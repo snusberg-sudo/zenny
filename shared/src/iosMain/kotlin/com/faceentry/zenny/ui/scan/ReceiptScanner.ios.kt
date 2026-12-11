@@ -169,7 +169,7 @@ private fun UIImageOrientation.toCgOrientation(): CGImagePropertyOrientation = w
 }
 
 /** The view controller on top, to present the camera or picker from. */
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
     val window = UIApplication.sharedApplication.connectedScenes
         .filterIsInstance<UIWindowScene>()
         .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }

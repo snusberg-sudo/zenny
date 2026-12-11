@@ -40,7 +40,6 @@ private val JapaneseWeekdayDay = LocalDate.Format {
     monthNumber(padding = Padding.NONE); char('月'); day(padding = Padding.NONE); char('日')
     char('('); dayOfWeek(JapaneseWeekdays); char(')')
 }
-private val EnglishMonthDay = LocalDate.Format { monthName(MonthNames.ENGLISH_ABBREVIATED); char(' '); day(padding = Padding.NONE) }
 private val JapaneseMonthDay = LocalDate.Format { monthNumber(padding = Padding.NONE); char('月'); day(padding = Padding.NONE); char('日') }
 private val EnglishMonth = LocalDate.Format { monthName(MonthNames.ENGLISH_FULL) }
 private val EnglishShortMonth = LocalDate.Format { monthName(MonthNames.ENGLISH_ABBREVIATED) }
@@ -59,10 +58,6 @@ fun LocalDate.dayHeading(today: LocalDate, style: DateStyle): String = when {
     else -> format(EnglishWeekdayDay)
 }
 
-/** "Sep 8" / "9月8日". */
-fun LocalDate.monthDay(style: DateStyle): String =
-    format(if (style == DateStyle.Japanese) JapaneseMonthDay else EnglishMonthDay)
-
 /** "September" / "9月". */
 fun LocalDate.monthName(style: DateStyle): String =
     format(if (style == DateStyle.Japanese) JapaneseMonth else EnglishMonth)
@@ -74,3 +69,26 @@ fun LocalDate.shortMonthName(style: DateStyle): String =
 /** "September 2026" / "2026年9月". */
 fun LocalDate.monthYear(style: DateStyle): String =
     format(if (style == DateStyle.Japanese) JapaneseMonthYear else EnglishMonthYear)
+
+/** "2026" / "2026年". */
+fun yearLabel(year: Int, style: DateStyle): String =
+    if (style == DateStyle.Japanese) "${year}年" else year.toString()
+
+// The redesign puts the day first in English: "4 Sep". Japanese dates don't change.
+
+private val EnglishDayMonth = LocalDate.Format { day(padding = Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+private val EnglishWeekdayDayMonth = LocalDate.Format {
+    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' ')
+    day(padding = Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED)
+}
+
+/** "4 Sep" / "9月4日". */
+fun LocalDate.dayMonth(style: DateStyle): String =
+    format(if (style == DateStyle.Japanese) JapaneseMonthDay else EnglishDayMonth)
+
+/** "Fri 4 Sep" / "9月4日(金)"; with the year when it isn't [today]'s. */
+fun LocalDate.weekdayDayMonth(today: LocalDate, style: DateStyle): String = when {
+    style == DateStyle.Japanese -> dayHeading(today, style)
+    year != today.year -> "${format(EnglishWeekdayDayMonth)} $year"
+    else -> format(EnglishWeekdayDayMonth)
+}

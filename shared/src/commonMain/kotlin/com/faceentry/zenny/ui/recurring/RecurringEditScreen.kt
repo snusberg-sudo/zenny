@@ -1,367 +1,241 @@
 package com.faceentry.zenny.ui.recurring
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.data.domain.Frequency
 import com.faceentry.zenny.data.domain.TransactionType
-import com.faceentry.zenny.ui.components.AmountBlock
-import com.faceentry.zenny.ui.components.CategoryTile
-import com.faceentry.zenny.ui.components.DateRow
-import com.faceentry.zenny.ui.components.FormHeader
-import com.faceentry.zenny.ui.components.HeaderAction
-import com.faceentry.zenny.ui.components.InlineError
-import com.faceentry.zenny.ui.components.PaymentTile
-import com.faceentry.zenny.ui.components.SaveBar
-import com.faceentry.zenny.ui.components.SectionLabel
-import com.faceentry.zenny.ui.components.Segment
-import com.faceentry.zenny.ui.components.SegmentedControl
-import com.faceentry.zenny.ui.components.SheetTextField
-import com.faceentry.zenny.ui.components.TileGrid
-import com.faceentry.zenny.ui.components.dateStyle
-import com.faceentry.zenny.ui.components.fullDate
-import com.faceentry.zenny.ui.components.transactionTypeSegments
+import com.faceentry.zenny.ui.components.ChipRow
+import com.faceentry.zenny.ui.components.InkField
+import com.faceentry.zenny.ui.components.InkSwitch
+import com.faceentry.zenny.ui.components.MainButton
+import com.faceentry.zenny.ui.components.OverlayPage
+import com.faceentry.zenny.ui.components.PageTitle
+import com.faceentry.zenny.ui.components.QuietButton
+import com.faceentry.zenny.ui.components.Segments
+import com.faceentry.zenny.ui.components.YenInput
+import com.faceentry.zenny.ui.components.YenOutput
+import com.faceentry.zenny.ui.components.bleed
 import com.faceentry.zenny.ui.components.withJapaneseLineBreaks
 import com.faceentry.zenny.ui.theme.ZennyTheme
-import com.faceentry.zenny.ui.transaction.AmountKey
-import com.faceentry.zenny.ui.transaction.AmountKeypad
-import com.faceentry.zenny.ui.transaction.KEYPAD_HEIGHT
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
+import com.faceentry.zenny.ui.transaction.DateField
+import com.faceentry.zenny.ui.transaction.TextAction
+import com.faceentry.zenny.ui.transaction.TransactionDatePicker
+import kotlinx.coroutines.flow.drop
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.action_cancel
-import zenny.shared.generated.resources.action_delete
-import zenny.shared.generated.resources.expense_category
-import zenny.shared.generated.resources.expense_err_amount
+import zenny.shared.generated.resources.action_retry
+import zenny.shared.generated.resources.bill_amount
+import zenny.shared.generated.resources.bill_bill
+import zenny.shared.generated.resources.bill_delete
+import zenny.shared.generated.resources.bill_edit
+import zenny.shared.generated.resources.bill_edit_income
+import zenny.shared.generated.resources.bill_first
+import zenny.shared.generated.resources.bill_name
+import zenny.shared.generated.resources.bill_new
+import zenny.shared.generated.resources.bill_new_income
+import zenny.shared.generated.resources.bill_next
+import zenny.shared.generated.resources.bill_often
+import zenny.shared.generated.resources.bill_pause
 import zenny.shared.generated.resources.expense_no_categories
 import zenny.shared.generated.resources.expense_no_payment_methods
-import zenny.shared.generated.resources.expense_payment_method
 import zenny.shared.generated.resources.expense_save_changes
-import zenny.shared.generated.resources.ic_account_balance
-import zenny.shared.generated.resources.ic_autorenew
-import zenny.shared.generated.resources.ic_delete
-import zenny.shared.generated.resources.ic_notifications
-import zenny.shared.generated.resources.ic_storefront
 import zenny.shared.generated.resources.income_no_categories
-import zenny.shared.generated.resources.income_received_in
-import zenny.shared.generated.resources.recurring_active
-import zenny.shared.generated.resources.recurring_active_desc
-import zenny.shared.generated.resources.recurring_delete_body
-import zenny.shared.generated.resources.recurring_delete_title
-import zenny.shared.generated.resources.recurring_edit_title
-import zenny.shared.generated.resources.recurring_first_charge
-import zenny.shared.generated.resources.recurring_first_payment
-import zenny.shared.generated.resources.recurring_frequency
-import zenny.shared.generated.resources.recurring_name
+import zenny.shared.generated.resources.main_adding
+import zenny.shared.generated.resources.main_category
+import zenny.shared.generated.resources.main_income
+import zenny.shared.generated.resources.main_mark_paid
+import zenny.shared.generated.resources.main_mark_received
+import zenny.shared.generated.resources.main_paid_into
+import zenny.shared.generated.resources.main_paid_with
+import zenny.shared.generated.resources.main_saving
+import zenny.shared.generated.resources.bill_add
+import zenny.shared.generated.resources.recurring_freq_daily
+import zenny.shared.generated.resources.recurring_freq_monthly
+import zenny.shared.generated.resources.recurring_freq_weekly
+import zenny.shared.generated.resources.recurring_freq_yearly
 import zenny.shared.generated.resources.recurring_name_placeholder_expense
 import zenny.shared.generated.resources.recurring_name_placeholder_income
-import zenny.shared.generated.resources.recurring_new_title
-import zenny.shared.generated.resources.recurring_next_charge
-import zenny.shared.generated.resources.recurring_next_payment
-import zenny.shared.generated.resources.recurring_remind
-import zenny.shared.generated.resources.recurring_remind_desc
-import zenny.shared.generated.resources.recurring_save_expense
-import zenny.shared.generated.resources.recurring_save_income
+import kotlin.time.Clock
+
+class BillActions(
+    val onClose: () -> Unit = {},
+    val onType: (TransactionType) -> Unit = {},
+    val onCategory: (String) -> Unit = {},
+    val onPayment: (String) -> Unit = {},
+    val onFrequency: (Frequency) -> Unit = {},
+    val onDate: () -> Unit = {},
+    val onActive: (Boolean) -> Unit = {},
+    val onMark: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onSave: () -> Unit = {}
+)
+
+/** With [id] the form edits that bill or salary. [onMark] gets the date that can be marked as paid or received. */
+@Composable
+fun RecurringEditRoute(id: String?, income: Boolean, onClose: () -> Unit, onMark: (String, LocalDate) -> Unit) {
+    val container = LocalAppContainer.current
+    val vm = viewModel {
+        RecurringEditViewModel(
+            container.recurringRepository, container.categoryRepository, container.paymentMethodRepository, container.undoCenter, id, income
+        )
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    val focus = LocalFocusManager.current
+
+    LaunchedEffect(state.saved) {
+        val due = state.opensDue
+        if (state.saved) if (id != null && due != null) onMark(id, due) else onClose()
+    }
+    LaunchedEffect(vm) { snapshotFlow { vm.name.text.toString() to vm.amount.text.toString() }.drop(1).collect { vm.onTyped() } }
+
+    RecurringEditScreen(
+        state, vm.name, vm.amount,
+        BillActions(
+            onClose, vm::selectType, vm::selectCategory, vm::selectPaymentMethod, vm::selectFrequency,
+            onDate = {
+                focus.clearFocus()
+                vm.openDatePicker()
+            },
+            onActive = vm::setActive,
+            onMark = {
+                focus.clearFocus()
+                vm.mark()
+            },
+            onDelete = vm::delete,
+            onRetry = vm::retry,
+            onSave = {
+                focus.clearFocus()
+                vm.save()
+            }
+        )
+    )
+    if (state.datePickerOpen) TransactionDatePicker(state.date, today, vm::setDate, vm::dismissDatePicker, allowFuture = true)
+}
 
 @Composable
-fun RecurringEditScreen(
-    state: RecurringEditUiState,
-    name: TextFieldState,
-    onClose: () -> Unit,
-    onOpenKeypad: () -> Unit,
-    onCloseKeypad: () -> Unit,
-    onKey: (AmountKey) -> Unit,
-    onSelectType: (TransactionType) -> Unit,
-    onSelectFrequency: (Frequency) -> Unit,
-    onSelectCategory: (String) -> Unit,
-    onSelectPaymentMethod: (String) -> Unit,
-    onOpenDatePicker: () -> Unit,
-    onRemindChange: (Boolean) -> Unit,
-    onActiveChange: (Boolean) -> Unit,
-    onDelete: () -> Unit,
-    onDismissDelete: () -> Unit,
-    onConfirmDelete: () -> Unit,
-    onRetry: () -> Unit,
-    onSave: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = ZennyTheme.colors
-    val focusManager = LocalFocusManager.current
-    val closeKeypadOnFocus = Modifier.onFocusChanged { if (it.hasFocus) onCloseKeypad() }
-
-    Box(modifier.fillMaxSize().background(colors.background)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-            FormHeader(
-                title = if (state.isEditing) Res.string.recurring_edit_title else Res.string.recurring_new_title,
-                onClose = onClose,
-                action = HeaderAction(Res.drawable.ic_delete, Res.string.action_delete, onDelete).takeIf { state.isEditing }
-            )
-
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = if (state.keypadOpen) KEYPAD_HEIGHT else 24.dp)
-            ) {
-                if (!state.isEditing) {
-                    SegmentedControl(
-                        segments = transactionTypeSegments(),
-                        selected = state.type,
-                        onSelect = onSelectType,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 16.dp)
-                    )
-                }
-
-                AmountBlock(
-                    amountYen = state.amountYen,
-                    isIncome = state.isIncome,
-                    keypadOpen = state.keypadOpen,
-                    hasError = state.saveError == Res.string.expense_err_amount,
-                    onClick = {
-                        focusManager.clearFocus()
-                        onOpenKeypad()
-                    }
+fun RecurringEditScreen(state: RecurringEditUiState, name: TextFieldState, amount: TextFieldState, actions: BillActions) = OverlayPage(
+    actions.onClose,
+    bottom = {
+        val error = state.saveError ?: state.loadError
+        if (error != null) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(error).withJapaneseLineBreaks(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    ZennyTheme.graphite.ink, style = MaterialTheme.typography.titleMedium
                 )
-
-                SectionLabel(stringResource(Res.string.recurring_frequency))
-                SegmentedControl(
-                    segments = frequencySegments(state.frequency),
-                    selected = state.frequency,
-                    onSelect = onSelectFrequency,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-
-                Column(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SheetTextField(
-                        caption = stringResource(Res.string.recurring_name),
-                        state = name,
-                        placeholder = stringResource(
-                            if (state.isIncome) Res.string.recurring_name_placeholder_income
-                            else Res.string.recurring_name_placeholder_expense
-                        ),
-                        leadingIcon = if (state.isIncome) Res.drawable.ic_account_balance else Res.drawable.ic_storefront,
-                        modifier = closeKeypadOnFocus
-                    )
-                    DateRow(
-                        caption = stringResource(
-                            when {
-                                state.isEditing -> if (state.isIncome) Res.string.recurring_next_payment else Res.string.recurring_next_charge
-                                else -> if (state.isIncome) Res.string.recurring_first_payment else Res.string.recurring_first_charge
-                            }
-                        ),
-                        label = state.date.fullDate(dateStyle()),
-                        onClick = {
-                            focusManager.clearFocus()
-                            onOpenDatePicker()
-                        }
-                    )
-                }
-
-                SectionLabel(stringResource(Res.string.expense_category))
-                TileGrid(
-                    items = state.categories,
-                    loading = state.categoriesLoading,
-                    emptyText = (if (state.isIncome) Res.string.income_no_categories else Res.string.expense_no_categories)
-                        .takeIf { state.loadError == null }
-                ) { category, rowModifier ->
-                    CategoryTile(category, category.id == state.categoryId, { onSelectCategory(category.id) }, rowModifier)
-                }
-
-                SectionLabel(stringResource(if (state.isIncome) Res.string.income_received_in else Res.string.expense_payment_method))
-                TileGrid(
-                    items = state.paymentMethods,
-                    loading = state.paymentMethodsLoading,
-                    emptyText = Res.string.expense_no_payment_methods.takeIf { state.loadError == null }
-                ) { method, rowModifier ->
-                    PaymentTile(method, method.id == state.paymentMethodId, { onSelectPaymentMethod(method.id) }, rowModifier)
-                }
-
-                if (state.loadError != null) {
-                    InlineError(state.loadError, onRetry)
-                }
-
-                Column(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SwitchRow(
-                        icon = Res.drawable.ic_notifications,
-                        title = stringResource(Res.string.recurring_remind),
-                        subtitle = stringResource(Res.string.recurring_remind_desc).withJapaneseLineBreaks(),
-                        checked = state.remind,
-                        onCheckedChange = onRemindChange
-                    )
-                    if (state.isEditing) {
-                        SwitchRow(
-                            icon = Res.drawable.ic_autorenew,
-                            title = stringResource(Res.string.recurring_active),
-                            subtitle = stringResource(Res.string.recurring_active_desc).withJapaneseLineBreaks(),
-                            checked = state.active,
-                            onCheckedChange = onActiveChange
-                        )
-                    }
-                }
-            }
-
-            if (!state.keypadOpen) {
-                SaveBar(
-                    label = when {
-                        state.isEditing -> Res.string.expense_save_changes
-                        state.isIncome -> Res.string.recurring_save_income
-                        else -> Res.string.recurring_save_expense
-                    },
-                    saving = state.saving,
-                    error = state.saveError,
-                    onSave = onSave
-                )
+                if (state.saveError == null) TextAction(stringResource(Res.string.action_retry), actions.onRetry)
             }
         }
-
-        NavigationBackHandler(
-            state = rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = state.keypadOpen,
-            onBackCompleted = onCloseKeypad
-        )
-
-        AnimatedVisibility(
-            visible = state.keypadOpen,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(tween(220)) { it },
-            exit = slideOutVertically(tween(180)) { it }
-        ) {
-            AmountKeypad(onKey = onKey, onDone = onCloseKeypad)
+        val busy = state.saving || state.saved
+        val text = when {
+            state.isEditing -> if (busy) Res.string.main_saving else Res.string.expense_save_changes
+            else -> if (busy) Res.string.main_adding else Res.string.bill_add
         }
+        MainButton(stringResource(text), actions.onSave, enabled = !state.isEditing || state.prefilled, busy = busy)
     }
-
-    if (state.deleteConfirmOpen) {
-        AlertDialog(
-            onDismissRequest = onDismissDelete,
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = stringResource(Res.string.recurring_delete_title),
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
-                    color = colors.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(Res.string.recurring_delete_body).withJapaneseLineBreaks(),
-                    style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
-                    color = colors.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = onConfirmDelete) {
-                    Text(stringResource(Res.string.action_delete), color = colors.error, fontWeight = FontWeight.ExtraBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDelete) {
-                    Text(stringResource(Res.string.action_cancel), color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                }
+) {
+    val colors = ZennyTheme.graphite
+    PageTitle(
+        stringResource(
+            when {
+                state.isEditing -> if (state.isIncome) Res.string.bill_edit_income else Res.string.bill_edit
+                else -> if (state.isIncome) Res.string.bill_new_income else Res.string.bill_new
             }
         )
+    )
+    Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(16.dp)) {
+        if (!state.isEditing) {
+            Segments(
+                listOf(TransactionType.Expense to stringResource(Res.string.bill_bill), TransactionType.Income to stringResource(Res.string.main_income)),
+                state.type, actions.onType, Modifier.fillMaxWidth()
+            )
+        }
+        InkField(
+            name, stringResource(Res.string.bill_name),
+            placeholder = stringResource(if (state.isIncome) Res.string.recurring_name_placeholder_income else Res.string.recurring_name_placeholder_expense),
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next)
+        )
+        InkField(
+            amount, stringResource(Res.string.bill_amount), placeholder = "¥0",
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), input = YenInput, output = YenOutput
+        )
+        Pick(
+            stringResource(Res.string.main_category), state.categories.map { it.id to it.name }, state.categoryId, actions.onCategory,
+            if (state.categoriesLoading || state.loadError != null) "" else stringResource(if (state.isIncome) Res.string.income_no_categories else Res.string.expense_no_categories)
+        )
+        Pick(
+            stringResource(if (state.isIncome) Res.string.main_paid_into else Res.string.main_paid_with),
+            state.paymentMethods.map { it.id to it.name }, state.paymentMethodId, actions.onPayment,
+            if (state.paymentMethodsLoading || state.loadError != null) "" else stringResource(Res.string.expense_no_payment_methods)
+        )
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(Res.string.bill_often), color = colors.ink, style = MaterialTheme.typography.labelMedium)
+            val often = listOf(
+                Frequency.Daily to stringResource(Res.string.recurring_freq_daily),
+                Frequency.Weekly to stringResource(Res.string.recurring_freq_weekly),
+                Frequency.Monthly to stringResource(Res.string.recurring_freq_monthly),
+                Frequency.Yearly to stringResource(Res.string.recurring_freq_yearly)
+            )
+            // Nothing is billed daily, but the server may hold one that is.
+            Segments(if (state.frequency == Frequency.Daily) often else often.drop(1), state.frequency, actions.onFrequency, Modifier.fillMaxWidth())
+        }
+        DateField(stringResource(if (state.isEditing) Res.string.bill_next else Res.string.bill_first), state.date, actions.onDate)
+        if (state.isEditing) {
+            Column {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    val pause = stringResource(Res.string.bill_pause)
+                    Text(pause, color = colors.ink, style = MaterialTheme.typography.labelMedium)
+                    InkSwitch(!state.active, pause, { actions.onActive(!it) })
+                }
+                if (state.markOn != null) {
+                    QuietButton(
+                        stringResource(if (state.isIncome) Res.string.main_mark_received else Res.string.main_mark_paid),
+                        actions.onMark, Modifier.padding(top = 12.dp)
+                    )
+                }
+                TextAction(stringResource(Res.string.bill_delete), actions.onDelete, Modifier.offset(x = (-12).dp).padding(top = 8.dp))
+            }
+        }
     }
 }
 
-/** Weekly, Monthly, Yearly as in the prototype; Daily only shows for one the backend already has. */
-private fun frequencySegments(current: Frequency): List<Segment<Frequency>> =
-    listOfNotNull(Frequency.Daily.takeIf { current == it }, Frequency.Weekly, Frequency.Monthly, Frequency.Yearly)
-        .map { Segment(it, it.label) }
-
 @Composable
-private fun SwitchRow(
-    icon: DrawableResource,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val colors = ZennyTheme.colors
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(ZennyTheme.shapes.Medium)
-            .background(colors.surfaceVariant)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = colors.onSurfaceMuted,
-            modifier = Modifier.size(21.dp)
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
-                color = colors.onSurface
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.onSurfaceMuted
-            )
-        }
-        // The row handles the toggle, so the switch itself is display-only.
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onPrimary,
-                checkedTrackColor = colors.primary,
-                uncheckedThumbColor = colors.onSurfaceMuted,
-                uncheckedTrackColor = colors.surface,
-                uncheckedBorderColor = colors.outline
-            )
-        )
+private fun Pick(label: String, options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit, none: String) =
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+        val colors = ZennyTheme.graphite
+        Text(label, color = colors.ink, style = MaterialTheme.typography.labelMedium)
+        if (options.isEmpty()) Text(none.withJapaneseLineBreaks(), color = colors.soft, style = MaterialTheme.typography.bodySmall)
+        else ChipRow(options, selected, onSelect, Modifier.bleed().semantics { contentDescription = label })
     }
-}

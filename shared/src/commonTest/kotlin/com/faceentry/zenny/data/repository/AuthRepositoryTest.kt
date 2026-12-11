@@ -1,15 +1,23 @@
 package com.faceentry.zenny.data.repository
 
+import com.faceentry.zenny.data.UndoCenter
 import com.faceentry.zenny.data.remote.ApiResult
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.remote.ZennyError
+import com.faceentry.zenny.testing.RecordedRequests
+import com.faceentry.zenny.testing.expenseJson
 import com.faceentry.zenny.testing.json
+import com.faceentry.zenny.testing.listJson
 import com.faceentry.zenny.testing.testApi
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import zenny.shared.generated.resources.Res
+import zenny.shared.generated.resources.tab_home
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -78,5 +86,25 @@ class AuthRepositoryTest {
         assertFalse(repo.hasSession())
         tokens.save("abc")
         assertTrue(repo.hasSession())
+    }
+
+    @Test
+    fun `signing out sends a waiting delete first`() = runTest {
+        val tokens = InMemoryTokenStore().apply { save("7|tok") }
+        val recorded = RecordedRequests()
+        val api = testApi(tokens, recorded) { request ->
+            if (request.method == HttpMethod.Delete) json("", HttpStatusCode.NoContent) else json(listJson(expenseJson(2)))
+        }
+        val transactions = TransactionRepository(api).apply { refresh() }
+        val undo = UndoCenter(backgroundScope)
+        val repo = AuthRepository(api, tokens, beforeSignOut = undo::flush) { }
+        transactions.hide("2")
+        undo.offer(Res.string.tab_home, emptyList(), undo = { ApiResult.Success(Unit) }, commit = { transactions.commitDelete("2") })
+
+        repo.signOut()
+
+        assertEquals(HttpMethod.Delete, recorded.last.method)
+        assertEquals("Bearer 7|tok", recorded.last.headers[HttpHeaders.Authorization])
+        assertNull(tokens.accessToken())
     }
 }

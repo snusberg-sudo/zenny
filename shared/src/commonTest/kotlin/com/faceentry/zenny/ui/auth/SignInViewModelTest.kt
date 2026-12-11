@@ -1,8 +1,12 @@
 package com.faceentry.zenny.ui.auth
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.faceentry.zenny.data.local.InMemoryPreferencesStore
 import com.faceentry.zenny.data.remote.InMemoryTokenStore
 import com.faceentry.zenny.data.repository.AuthRepository
+import com.faceentry.zenny.data.repository.SettingsRepository
+import com.faceentry.zenny.di.AppContainer
+import com.faceentry.zenny.di.ZennyConfig
 import com.faceentry.zenny.testing.MainDispatcherTest
 import com.faceentry.zenny.testing.RecordedRequests
 import com.faceentry.zenny.testing.awaitState
@@ -28,11 +32,13 @@ import kotlin.test.assertTrue
 class SignInViewModelTest : MainDispatcherTest() {
     private val loginOk = """{"token":"7|tok","user":{"id":1,"name":"T","email":"t@e.co","base_currency":"JPY"}}"""
 
+    private val settings = SettingsRepository(InMemoryPreferencesStore())
+
     private fun viewModel(
         recorded: RecordedRequests = RecordedRequests(),
         tokens: InMemoryTokenStore = InMemoryTokenStore(),
         handler: suspend io.ktor.client.engine.mock.MockRequestHandleScope.(io.ktor.client.request.HttpRequestData) -> io.ktor.client.request.HttpResponseData = { json(loginOk) }
-    ) = SignInViewModel(AuthRepository(testApi(tokens, recorded, handler), tokens) {})
+    ) = SignInViewModel(AuthRepository(testApi(tokens, recorded, handler), tokens) {}, settings)
 
     private fun SignInViewModel.fill(email: String, password: String) {
         this.email.setTextAndPlaceCursorAtEnd(email)
@@ -176,5 +182,42 @@ class SignInViewModelTest : MainDispatcherTest() {
 
         assertFalse(vm.state.value.signedIn, "otherwise signing out would bounce straight back in")
         assertEquals("", vm.password.text.toString())
+    }
+
+    @Test
+    fun `the email is kept after sign in and cleared when the session ends`() = runTest {
+        val container = AppContainer(ZennyConfig("http://localhost/", sampleData = true))
+        val vm = SignInViewModel(container.authRepository, container.settingsRepository)
+        vm.fill(" t@e.co ", "12345678")
+
+        vm.submit()
+        vm.state.awaitState { it.signedIn }
+        assertEquals("t@e.co", container.settingsRepository.accountEmail.value)
+
+        container.authRepository.endSession()
+        assertNull(container.settingsRepository.accountEmail.value)
+    }
+
+    @Test
+    fun `a failed sign in keeps no email`() = runTest {
+        val vm = viewModel(handler = { json("{}", HttpStatusCode.Unauthorized) })
+        vm.fill("t@e.co", "12345678")
+
+        vm.submit()
+        vm.state.awaitState { it.error != null }
+
+        assertNull(settings.accountEmail.value)
+    }
+
+    @Test
+    fun `wrong password and no connection are form errors`() = runTest {
+        val wrong = viewModel { json("{}", HttpStatusCode.Unauthorized) }
+        val offline = viewModel { throw IOException("no route") }
+
+        for (vm in listOf(wrong, offline)) {
+            vm.fill("t@e.co", "password1")
+            vm.submit()
+            assertNull(vm.state.awaitState { it.error != null }.error?.field, "shown above the button, not under a field")
+        }
     }
 }

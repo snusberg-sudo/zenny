@@ -1,201 +1,156 @@
 package com.faceentry.zenny.ui.category
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faceentry.zenny.LocalAppContainer
 import com.faceentry.zenny.data.domain.Category
 import com.faceentry.zenny.data.domain.TransactionType
-import com.faceentry.zenny.ui.components.SegmentedControl
-import com.faceentry.zenny.ui.components.transactionTypeSegments
-import com.faceentry.zenny.ui.components.DetailHeader
-import com.faceentry.zenny.ui.components.LoadError
+import com.faceentry.zenny.ui.components.EditLine
+import com.faceentry.zenny.ui.components.EditPage
+import com.faceentry.zenny.ui.components.OpenBelow
+import com.faceentry.zenny.ui.components.Segments
+import com.faceentry.zenny.ui.components.TypeNew
+import com.faceentry.zenny.ui.components.TypeOver
+import com.faceentry.zenny.ui.components.quietClick
 import com.faceentry.zenny.ui.theme.ZennyTheme
+import com.faceentry.zenny.ui.theme.inkTween
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import zenny.shared.generated.resources.Res
-import zenny.shared.generated.resources.category_add
-import zenny.shared.generated.resources.categories_title
-import zenny.shared.generated.resources.categories_usage_many
-import zenny.shared.generated.resources.categories_usage_none
-import zenny.shared.generated.resources.categories_usage_one
-import zenny.shared.generated.resources.ic_chevron_right
+import zenny.shared.generated.resources.cats_add
+import zenny.shared.generated.resources.cats_icon
+import zenny.shared.generated.resources.cats_icon_option
+import zenny.shared.generated.resources.cats_name
+import zenny.shared.generated.resources.edit_name_hint
+import zenny.shared.generated.resources.main_income
+import zenny.shared.generated.resources.main_purchase
+import zenny.shared.generated.resources.settings_categories
+
+class CategoryActions(
+    val onClose: () -> Unit = {},
+    val onType: (TransactionType) -> Unit = {},
+    val onRename: (String, String) -> Unit = { _, _ -> },
+    val onIcon: (String, String) -> Unit = { _, _ -> },
+    val onNew: () -> Unit = {},
+    val onAdd: (String) -> Unit = {},
+    val onRetry: () -> Unit = {}
+)
 
 @Composable
-fun CategoryScreen(
-    state: CategoriesUiState,
-    onBack: () -> Unit,
-    onSelectType: (TransactionType) -> Unit,
-    onAdd: () -> Unit,
-    onEdit: (Category) -> Unit,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = ZennyTheme.colors
+fun CategoryRoute(onClose: () -> Unit) {
+    val container = LocalAppContainer.current
+    val vm = viewModel { CategoryViewModel(container.categoryRepository, container.undoCenter) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val actions = remember(vm, onClose) { CategoryActions(onClose, vm::selectType, vm::rename, vm::setIcon, vm::startNew, vm::add, vm::retry) }
+    CategoryScreen(state, vm.newName, actions)
+}
 
-    Column(modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
-
-        DetailHeader(
-            title = stringResource(Res.string.categories_title),
-            addDescription = stringResource(Res.string.category_add),
-            onBack = onBack,
-            onAdd = onAdd
+@Composable
+fun CategoryScreen(state: CategoriesUiState, newName: TextFieldState, actions: CategoryActions) {
+    val focus = LocalFocusManager.current
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    EditPage(
+        title = stringResource(Res.string.settings_categories),
+        hint = stringResource(Res.string.edit_name_hint),
+        add = stringResource(Res.string.cats_add),
+        onAdd = {
+            // What is being typed is saved first.
+            focus.clearFocus()
+            actions.onNew()
+        },
+        onClose = actions.onClose,
+        error = state.error.takeIf { state.categories.isEmpty() },
+        onRetry = actions.onRetry
+    ) {
+        Segments(
+            listOf(TransactionType.Expense to stringResource(Res.string.main_purchase), TransactionType.Income to stringResource(Res.string.main_income)),
+            state.type,
+            {
+                focus.clearFocus()
+                actions.onType(it)
+            },
+            Modifier.fillMaxWidth().padding(bottom = 6.dp)
         )
-        SegmentedControl(
-            segments = transactionTypeSegments(),
-            selected = state.type,
-            onSelect = onSelectType,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)
-        )
-
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.primary, strokeWidth = 2.5.dp)
+        state.categories.forEach { category ->
+            key(category.id) {
+                CategoryLine(category, openId == category.id, { openId = category.id.takeIf { it != openId } }, actions)
             }
-
-            state.categories.isEmpty() && state.error != null -> LoadError(state.error, onRetry)
-
-            else -> LazyColumn(
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 2.dp,
-                    bottom = ZennyTheme.spacing.contentBottomInset
-                )
-            ) {
-
-                // One item per row so the list is really lazy; the group's rounded card is
-                // rebuilt by rounding only the outer corners of the first and last rows.
-                itemsIndexed(state.categories, key = { _, category -> category.id }) { index, category ->
-                    val card = ZennyTheme.shapes.Card
-                    val square = CornerSize(0.dp)
-                    val first = index == 0
-                    val last = index == state.categories.lastIndex
-                    val shape = card.copy(
-                        topStart = if (first) card.topStart else square,
-                        topEnd = if (first) card.topEnd else square,
-                        bottomStart = if (last) card.bottomStart else square,
-                        bottomEnd = if (last) card.bottomEnd else square
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(ZennyTheme.elevation.card, shape)
-                            .background(colors.surface, shape)
-                            .clip(shape)
-                    ) {
-                        if (!first) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(colors.outline)
-                            )
-                        }
-                        CategoryRow(
-                            category = category,
-                            usageCount = state.usageCounts[category.id] ?: 0,
-                            onClick = { onEdit(category) }
-                        )
-                    }
-                }
+        }
+        if (state.adding) {
+            val here = remember { FocusRequester() }
+            LaunchedEffect(Unit) { here.requestFocus() }
+            EditLine {
+                IconSpot { Icon(painterResource(categoryIcon(categoryIconOptions(state.type).first())), null, Modifier.size(20.dp), ZennyTheme.graphite.soft) }
+                TypeNew(newName, stringResource(Res.string.cats_name), actions.onAdd, Modifier.weight(1f).focusRequester(here))
             }
         }
     }
 }
 
 @Composable
-private fun CategoryRow(
-    category: Category,
-    usageCount: Int,
-    onClick: () -> Unit
-) {
-    val colors = ZennyTheme.colors
-    val color = category.composeColor
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        // Icon tile, tinted with the category colour
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .background(color.categoryTint(colors.isDark), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(categoryIcon(category.iconName)),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(19.dp)
-            )
+private fun CategoryLine(category: Category, open: Boolean, onOpen: () -> Unit, actions: CategoryActions) = Column {
+    EditLine {
+        IconSpot(Modifier.quietClick(onClick = onOpen)) {
+            Icon(painterResource(categoryIcon(category.iconName)), stringResource(Res.string.cats_icon, category.name), Modifier.size(20.dp), ZennyTheme.graphite.ink)
         }
-
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = category.name,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when (usageCount) {
-                    0 -> stringResource(Res.string.categories_usage_none)
-                    1 -> stringResource(Res.string.categories_usage_one)
-                    else -> stringResource(Res.string.categories_usage_many, usageCount)
-                },
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.onSurfaceMuted
-            )
-        }
-
-        // Colour dot
-        Box(
-            Modifier
-                .size(16.dp)
-                .background(color, RoundedCornerShape(5.dp))
-        )
-
-        Icon(
-            painter = painterResource(Res.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = colors.onSurfaceMuted,
-            modifier = Modifier.size(19.dp)
-        )
+        TypeOver(category.name, stringResource(Res.string.cats_name), { actions.onRename(category.id, it) }, Modifier.weight(1f))
     }
+    OpenBelow(open) {
+        FlowRow(Modifier.padding(vertical = 12.dp).selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+            categoryIconOptions(category.type).forEachIndexed { index, icon ->
+                IconOption(icon, stringResource(Res.string.cats_icon_option, (index + 1).toString()), icon == category.iconName) { actions.onIcon(category.id, icon) }
+            }
+        }
+    }
+}
+
+/** 44 dp to tap, with the icon itself in line with the page. */
+@Composable
+internal fun IconSpot(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Box(Modifier.offset(x = (-12).dp).then(modifier).size(44.dp), Alignment.Center) { content() }
+
+@Composable
+private fun IconOption(icon: String, label: String, chosen: Boolean, onClick: () -> Unit) {
+    val colors = ZennyTheme.graphite
+    val back by animateColorAsState(if (chosen) colors.ink else colors.tile, inkTween(200, LinearOutSlowInEasing))
+    val front by animateColorAsState(if (chosen) colors.paper else colors.ink, inkTween(200, LinearOutSlowInEasing))
+    Box(
+        Modifier
+            .size(44.dp)
+            .background(back, RoundedCornerShape(12.dp))
+            .selectable(chosen, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick),
+        Alignment.Center
+    ) { Icon(painterResource(categoryIcon(icon)), label, Modifier.size(20.dp), front) }
 }

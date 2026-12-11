@@ -13,5 +13,7 @@
 	<string>Zenny uses the camera to scan receipts. The photo is read on your phone and isn’t kept.</string>
 	<key>ZennyBaseUrl</key>
 	<string>$(ZENNY_BASE_URL)</string>
+	<key>ZennySampleData</key>
+	<string>$(ZENNY_SAMPLE_DATA)</string>
 </dict>
 </plist>

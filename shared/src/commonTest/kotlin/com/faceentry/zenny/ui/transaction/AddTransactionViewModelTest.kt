@@ -1,7 +1,8 @@
 package com.faceentry.zenny.ui.transaction
 
-import com.faceentry.zenny.ui.scan.ScanResult
-import com.faceentry.zenny.data.receipt.TextFragment
+import androidx.lifecycle.ViewModelStore
+import com.faceentry.zenny.data.UndoCenter
+import com.faceentry.zenny.data.UndoMessage
 import zenny.shared.generated.resources.items_err_over
 import zenny.shared.generated.resources.items_err_price
 import zenny.shared.generated.resources.items_err_name
@@ -25,17 +26,22 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import zenny.shared.generated.resources.Res
 import zenny.shared.generated.resources.err_generic
 import zenny.shared.generated.resources.expense_err_amount
 import zenny.shared.generated.resources.expense_err_payment
+import zenny.shared.generated.resources.main_added
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class AddTransactionViewModelTest : MainDispatcherTest() {
     private val today = LocalDate(2026, 9, 30)
@@ -51,10 +57,15 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         paymentMethodJson(3, "Mizuho", "bank")
     )
 
+    // Test time runs through any wait at once.
+    private val undo = UndoCenter(CoroutineScope(Dispatchers.Main), Duration.INFINITE)
+    private lateinit var transactions: TransactionRepository
+
     /** Routes list calls to the fixtures above; [onPost] answers the transaction POST. */
     private fun viewModel(
         recorded: RecordedRequests = RecordedRequests(),
         paymentMethodsJson: String = methods,
+        income: Boolean = false,
         onPost: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = {
             json("""{"data":${expenseJson(1)}}""", HttpStatusCode.Created)
         }
@@ -62,11 +73,13 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         val api = testApi(recorded = recorded) { request ->
             when {
                 request.method == HttpMethod.Post -> onPost(request)
+                request.method == HttpMethod.Delete -> json("", HttpStatusCode.NoContent)
                 "payment-methods" in request.url.encodedPath -> json(paymentMethodsJson)
                 else -> json(categories)
             }
         }
-        return AddTransactionViewModel(TransactionRepository(api), CategoryRepository(api), PaymentMethodRepository(api)) { today }
+        transactions = TransactionRepository(api)
+        return AddTransactionViewModel(transactions, CategoryRepository(api), PaymentMethodRepository(api), undo, startAsIncome = income) { today }
     }
 
     /**
@@ -85,7 +98,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         val state = vm.state.value
         vm.loaded()
         assertEquals(today, state.occurredOn)
-        assertTrue(state.keypadOpen)
+        assertFalse(state.detailsOpen)
         assertEquals(0L, state.amountYen)
     }
 
@@ -143,13 +156,13 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         val recorded = RecordedRequests()
         val vm = viewModel(recorded)
         vm.loaded()
-        vm.closeKeypad()
+        vm.toggleDetails()
         val before = recorded.count
 
         vm.save()
 
         assertEquals(Res.string.expense_err_amount, vm.state.value.saveError)
-        assertTrue(vm.state.value.keypadOpen, "the keypad comes back up to fix it")
+        assertFalse(vm.state.value.detailsOpen, "the keypad comes back up to fix it")
         assertEquals(before, recorded.count)
     }
 
@@ -176,7 +189,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun `a successful save sends the form and flags it saved once`() = runTest {
+    fun `a successful save sends the form and gives the new id`() = runTest {
         val recorded = RecordedRequests()
         val vm = viewModel(recorded)
         vm.loaded()
@@ -187,30 +200,98 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.memo.setTextAndPlaceCursorAtEnd("   ")
 
         vm.save()
-        val state = vm.state.awaitState { it.saved }
+        val state = vm.state.awaitState { it.savedId != null }
 
         assertEquals(
             """{"type":"expense","amount":1320,"category_id":"2","payment_method_id":"2","spent_on":"2026-09-07","merchant_name":"Lawson"}""",
             recorded.last.bodyText()
         )
         assertFalse(state.saving)
-
-        vm.onSavedHandled()
-        assertFalse(vm.state.value.saved)
+        assertEquals("1", state.savedId)
     }
 
     @Test
-    fun `a failed save keeps the form and shows the error`() = runTest {
+    fun `two quick taps on add save once`() = runTest {
+        val recorded = RecordedRequests()
+        val answer = CompletableDeferred<Unit>()
+        val vm = viewModel(recorded, onPost = { answer.await(); json("""{"data":${expenseJson(1)}}""", HttpStatusCode.Created) })
+        vm.loaded()
+        vm.type("5")
+
+        assertTrue(vm.save())
+        assertFalse(vm.save())
+        answer.complete(Unit)
+        vm.state.awaitState { it.savedId != null }
+        assertFalse(vm.save())
+
+        assertEquals(1, recorded.all.count { it.method == HttpMethod.Post })
+    }
+
+    @Test
+    fun `a failed save keeps everything typed`() = runTest {
         val vm = viewModel(onPost = { json("{}", HttpStatusCode.UnprocessableEntity) })
         vm.loaded()
         vm.type("5", "0", "0")
+        vm.toggleDetails()
+        vm.counterparty.setTextAndPlaceCursorAtEnd("Lawson")
+        vm.memo.setTextAndPlaceCursorAtEnd("Lunch")
+        vm.addItem()
+        vm.items.single().name.setTextAndPlaceCursorAtEnd("Onigiri")
+        vm.items.single().unitPrice.setTextAndPlaceCursorAtEnd("150")
 
         vm.save()
         val state = vm.state.awaitState { it.saveError != null }
 
         assertEquals(Res.string.err_generic, state.saveError)
-        assertFalse(state.saved)
+        assertNull(state.savedId)
+        assertFalse(state.saving)
+        assertTrue(state.detailsOpen)
         assertEquals(500L, state.amountYen)
+        assertEquals(
+            listOf("Lawson", "Lunch", "Onigiri", "150"),
+            listOf(vm.counterparty, vm.memo, vm.items.single().name, vm.items.single().unitPrice).map { it.text.toString() }
+        )
+        assertNull(undo.message.value)
+    }
+
+    @Test
+    fun `opening details closes the keypad and tapping the amount brings it back`() = runTest {
+        val vm = viewModel()
+        vm.loaded()
+
+        vm.toggleDetails()
+        assertTrue(vm.state.value.detailsOpen)
+        assertTrue(vm.state.value.detailsOpen)
+
+        vm.openKeypad()
+        assertFalse(vm.state.value.detailsOpen)
+        assertFalse(vm.state.value.detailsOpen)
+    }
+
+    @Test
+    fun `adding offers undo that deletes it`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded)
+        vm.loaded()
+        vm.type("1", "3", "2", "0")
+
+        vm.save()
+        vm.state.awaitState { it.savedId != null }
+        assertEquals(UndoMessage(Res.string.main_added, listOf("¥1,320", "Food"), canUndo = true), undo.message.value)
+
+        undo.undo()
+        assertEquals(emptyList(), transactions.transactions.awaitState { it.isEmpty() })
+        undo.flush()
+        assertEquals(HttpMethod.Delete, recorded.last.method)
+    }
+
+    @Test
+    fun `it can open as income`() = runTest {
+        val state = viewModel(income = true).loaded()
+
+        assertTrue(state.isIncome)
+        assertEquals(listOf("Salary"), state.categories.map { it.name })
+        assertEquals("3", state.paymentMethodId)
     }
 
     @Test
@@ -219,7 +300,6 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.loaded()
         vm.openDatePicker()
         assertTrue(vm.state.value.datePickerOpen)
-        assertFalse(vm.state.value.keypadOpen)
 
         vm.setDate(LocalDate(2026, 9, 1))
 
@@ -267,7 +347,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.type("2", "8", "0", "0", "0", "0")
 
         vm.save()
-        vm.state.awaitState { it.saved }
+        vm.state.awaitState { it.savedId != null }
 
         assertEquals(
             """{"type":"income","amount":280000,"category_id":"3","payment_method_id":"3","spent_on":"2026-09-30"}""",
@@ -293,7 +373,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.addItem(" Bread ", "158", "")
 
         vm.save()
-        vm.state.awaitState { it.saved }
+        vm.state.awaitState { it.savedId != null }
 
         val body = recorded.last.bodyText()
         assertTrue(""""items":[{"name":"Milk","unit_price":218,"quantity":2.0,"line_total":436,"sort_order":0},""" in body, body)
@@ -309,7 +389,7 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
 
         vm.save()
         assertEquals(Res.string.items_err_name, vm.state.value.saveError)
-        assertFalse(vm.state.value.keypadOpen)
+        assertTrue(vm.state.value.detailsOpen)
 
         vm.items.last().name.setTextAndPlaceCursorAtEnd("Milk")
         vm.items.last().unitPrice.setTextAndPlaceCursorAtEnd("")
@@ -344,79 +424,36 @@ class AddTransactionViewModelTest : MainDispatcherTest() {
         vm.selectType(TransactionType.Income)
 
         vm.save()
-        vm.state.awaitState { it.saved }
+        vm.state.awaitState { it.savedId != null }
 
         assertFalse("items" in recorded.last.bodyText(), recorded.last.bodyText())
     }
 
-    /** Each line as one fragment, stacked down the page the way a recogniser reports them. */
-    private fun page(vararg lines: String) = ScanResult.Read(
-        lines.mapIndexed { i, text -> TextFragment(text, 0.05f, 0.04f * i, 0.95f, 0.04f * i + 0.03f) }
-    )
-
     @Test
-    fun `a scanned receipt fills the amount date merchant and items`() = runTest {
-        val vm = viewModel()
+    fun `closing the sheet while it saves still saves and offers undo`() = runTest {
+        val recorded = RecordedRequests()
+        val vm = viewModel(recorded)
         vm.loaded()
-        vm.onScanReading()
-        assertTrue(vm.state.value.scanning)
+        vm.type("5", "0")
+        val store = ViewModelStore().apply { put("add", vm) }
 
-        vm.onScanResult(page("ローソン", "2026/09/07 19:02", "からあげクン ※ ¥238", "お茶 ※ ¥140", "合計 ¥378"))
+        vm.save()
+        store.clear()
+        undo.message.awaitState { it != null }
 
-        val state = vm.state.value
-        assertFalse(state.scanning)
-        assertFalse(state.keypadOpen)
-        assertEquals(378L, state.amountYen)
-        assertEquals(LocalDate(2026, 9, 7), state.occurredOn)
-        assertEquals("ローソン", vm.counterparty.text.toString())
-        assertEquals(listOf("からあげクン", "お茶"), vm.items.map { it.name.text.toString() })
-        assertEquals(ScanNote.Filled, state.scanNote)
+        assertTrue(undo.message.value!!.canUndo)
     }
 
     @Test
-    fun `a receipt without a total keeps the typed amount and says so`() = runTest {
-        val vm = viewModel()
+    fun `a save that fails after the sheet closed is still reported`() = runTest {
+        val vm = viewModel { json("{}", HttpStatusCode.UnprocessableEntity) }
         vm.loaded()
-        vm.type("5", "0", "0")
+        vm.type("5", "0")
+        val store = ViewModelStore().apply { put("add", vm) }
 
-        vm.onScanResult(page("ローソン", "からあげクン ¥238"))
+        vm.save()
+        store.clear()
 
-        assertEquals(500L, vm.state.value.amountYen)
-        assertEquals(ScanNote.NoTotal, vm.state.value.scanNote)
-    }
-
-    @Test
-    fun `cancelling changes nothing and a failure or blank page leaves a note`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.type("5", "0", "0")
-
-        vm.onScanReading()
-        vm.onScanResult(ScanResult.Cancelled)
-        assertFalse(vm.state.value.scanning)
-        assertNull(vm.state.value.scanNote)
-
-        vm.onScanResult(ScanResult.Failed)
-        assertEquals(ScanNote.Failed, vm.state.value.scanNote)
-
-        vm.onScanResult(page("12:34"))
-        assertEquals(ScanNote.NothingRead, vm.state.value.scanNote)
-        assertEquals(500L, vm.state.value.amountYen)
-
-        vm.dismissScanNote()
-        assertNull(vm.state.value.scanNote)
-    }
-
-    @Test
-    fun `a receipt scanned while on income makes it an expense`() = runTest {
-        val vm = viewModel()
-        vm.loaded()
-        vm.selectType(TransactionType.Income)
-
-        vm.onScanResult(page("ローソン", "合計 ¥378"))
-
-        assertEquals(TransactionType.Expense, vm.state.value.type)
-        assertEquals("1", vm.state.value.categoryId)
-        assertEquals("2", vm.state.value.paymentMethodId)
+        assertEquals(false, undo.message.awaitState { it != null }?.canUndo)
     }
 }
